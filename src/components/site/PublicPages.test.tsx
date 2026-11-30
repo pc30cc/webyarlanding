@@ -388,9 +388,9 @@ describe("pricing with plans from the app API", () => {
   const remotePlans = {
     plans: [
       plan("free", { isFree: true, monthly: 0, yearly: 0, usdMonthly: 0, usdYearly: 0 }),
-      plan("pro", { monthly: 399000, yearly: 3990000, usdMonthly: 29, usdYearly: 290 }),
+      plan("startup", { monthly: 399000, yearly: 3990000, usdMonthly: 29, usdYearly: 290 }),
       // قیمت اعلام نشده: «تماس بگیرید»، نه رایگان
-      plan("enterprise", {}),
+      plan("custom", {}),
     ],
     comparison: { plans: [], rows: [] },
   };
@@ -473,7 +473,9 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
   });
 
   it("shows dollar prices and the localized plan names in other languages", () => {
-    const en = renderRoute(pricing, "en");
+    const signup = structuredClone(DEFAULT_SETTINGS);
+    signup.auth.signupUrl = "https://app.example.test/signup";
+    const en = renderRoute(pricing, "en", { settings: signup });
     expect(cards(en.container).map((h3) => h3.textContent)).toEqual([
       "Free",
       "Startup",
@@ -483,15 +485,20 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     const text = en.container.textContent ?? "";
     for (const price of ["$29", "$59", "$99"]) expect(text).toContain(price);
     expect(text).not.toContain("Contact us");
+    expect(text).not.toContain("Contact sales");
     expect(popular(en.container)).toEqual(["Pro"]);
-    // Business goes to the contact form, so its button says so instead of "Start free"
+    // Every priced plan, Business included, has the same button to sign-up: none goes to /contact
     const ctas = [...en.container.querySelectorAll(".lg\\:grid-cols-4 a")].map((a) => [
       a.textContent?.trim(),
       a.getAttribute("href"),
     ]);
-    expect(ctas[3]?.[0]).toBe("Contact sales");
-    expect(ctas[3]?.[1]).toMatch(/\/contact$/);
-    expect(ctas[2]?.[0]).toBe("Start free");
+    expect(ctas.map(([label]) => label)).toEqual([
+      "Get started",
+      "Start free",
+      "Start free",
+      "Start free",
+    ]);
+    for (const [, href] of ctas) expect(href).toBe("https://app.example.test/signup");
     expect(offers(en.html)).toEqual([
       ["Free", "0", "USD"],
       ["Startup", "29", "USD"],
@@ -711,6 +718,44 @@ describe("pricing tabs: human support and human + AI", () => {
     expect(container.textContent).toContain("plan-basic");
     expect(container.textContent).not.toContain("plan-ai-start");
     expect(container.textContent).not.toContain("انسان + هوش مصنوعی");
+  });
+
+  it("gives a priced plan the normal button whatever its slug, and Contact sales only without a price", () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.auth.signupUrl = "https://app.example.test/signup";
+    const aiPlans = {
+      ...remotePlans,
+      plans: [
+        ...remotePlans.plans.filter((p) => p.group === "human"),
+        // Old and new slugs of the Business plan, moved into the Human + AI tab with a price
+        plan("enterprise", "human_ai", { monthly: 5000000, yearly: 50000000, usdMonthly: 99 }),
+        plan("business", "human_ai", { monthly: 6000000, yearly: 60000000, usdMonthly: 129 }),
+        // No price at all: the only card that asks to contact sales
+        plan("custom", "human_ai"),
+      ],
+      comparisons: {
+        ...remotePlans.comparisons,
+        human_ai: comparison(["plan-enterprise", "plan-business", "plan-custom"]),
+      },
+    };
+    for (const [locale, start, contact] of [
+      ["fa", "شروع رایگان", "تماس با فروش"],
+      ["en", "Start free", "Contact sales"],
+    ] as const) {
+      const { container } = renderRoute(pricing, locale, { remotePlans: aiPlans, settings });
+      const ai = panel(container, "human_ai");
+      const ctas = Object.fromEntries(
+        [...(ai?.querySelectorAll("h3") ?? [])].map((h3) => {
+          const a = h3.closest(".rounded-2xl")?.querySelector("a");
+          return [h3.textContent, [a?.textContent?.trim(), a?.getAttribute("href")]];
+        }),
+      );
+      expect(ctas, locale).toEqual({
+        "plan-enterprise": [start, "https://app.example.test/signup"],
+        "plan-business": [start, "https://app.example.test/signup"],
+        "plan-custom": [contact, expect.stringMatching(/\/contact$/)],
+      });
+    }
   });
 
   it("translates the tab labels", () => {

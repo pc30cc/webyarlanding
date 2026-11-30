@@ -12,12 +12,12 @@ describe("fallback plans", () => {
       FALLBACK_PLANS.map((p) => [p.slug, p.name, p.nameEn, p.monthly, p.yearly, p.usdMonthly]),
     ).toEqual([
       ["free", "رایگان", "Free", 0, 0, 0],
-      ["pro", "استارتاپ", "Startup", 399_000, 3_990_000, 29],
-      ["professional", "حرفه‌ای", "Pro", 1_490_000, 14_900_000, 59],
-      ["enterprise", "تجاری", "Business", 5_000_000, 50_000_000, 99],
+      ["startup", "استارتاپ", "Startup", 399_000, 3_990_000, 29],
+      ["pro", "حرفه‌ای", "Pro", 1_490_000, 14_900_000, 59],
+      ["business", "تجاری", "Business", 5_000_000, 50_000_000, 99],
     ]);
     expect(FALLBACK_PLANS.map((p) => p.usdYearly)).toEqual([0, 290, 590, 990]);
-    expect(FALLBACK_PLANS.filter((p) => p.popular).map((p) => p.slug)).toEqual(["professional"]);
+    expect(FALLBACK_PLANS.filter((p) => p.popular).map((p) => p.slug)).toEqual(["pro"]);
     expect(FALLBACK_PLANS.map((p) => p.isFree)).toEqual([true, false, false, false]);
     // ترتیب قیمت برای دکمه‌های «ارتقاء» / «در دسترس نیست»
     const prices = FALLBACK_PLANS.map(planSortPrice);

@@ -64,7 +64,7 @@ describe("logged-in visitor buttons compare plan prices", () => {
   const human = { slug: "human-pro", sortPrice: 500_000 };
   const cheapAi = { slug: "ai-lite", sortPrice: 300_000 };
   const ai = { slug: "ai-pro", sortPrice: 900_000 };
-  const enterprise = { slug: "enterprise", sortPrice: Infinity };
+  const unpriced = { slug: "custom", sortPrice: Infinity };
 
   it("shows the default button to guests", () => {
     expect(planCtaState(ai, undefined)).toBe("default");
@@ -75,7 +75,7 @@ describe("logged-in visitor buttons compare plan prices", () => {
     expect(planCtaState(free, human)).toBe("blocked");
     expect(planCtaState(cheapAi, human)).toBe("blocked");
     expect(planCtaState(ai, human)).toBe("upgrade");
-    expect(planCtaState(enterprise, human)).toBe("upgrade");
+    expect(planCtaState(unpriced, human)).toBe("upgrade");
     expect(planCtaState(human, free)).toBe("upgrade");
     expect(planCtaState(human, ai)).toBe("blocked");
   });
