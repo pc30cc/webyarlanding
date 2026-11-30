@@ -621,13 +621,15 @@ describe("pricing tabs: human support and human + AI", () => {
       expect(grid?.className).toContain("mx-auto");
       expect(grid?.className).not.toContain("sm:grid-cols-3");
     }
-    // The one-list page without tabs keeps today's three-column grid
-    const humanOnly = {
+    // The one-list page without tabs is sized the same way: four plans sit in one row of four
+    const allHuman = {
       ...remotePlans,
-      plans: remotePlans.plans.filter((p) => p.group === "human"),
+      plans: remotePlans.plans.map((p) => ({ ...p, group: "human" as const })),
     };
-    const single = renderRoute(pricing, "fa", { remotePlans: humanOnly });
-    expect(single.container.querySelector(".sm\\:grid-cols-3")).not.toBeNull();
+    const single = renderRoute(pricing, "fa", { remotePlans: allHuman });
+    expect(allHuman.plans).toHaveLength(4);
+    expect(single.container.querySelector(".lg\\:grid-cols-4")).not.toBeNull();
+    expect(single.container.querySelector(".sm\\:grid-cols-3")).toBeNull();
   });
 
   it("opens the tab chosen in the admin settings", () => {

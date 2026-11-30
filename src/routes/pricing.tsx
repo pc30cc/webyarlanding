@@ -416,10 +416,9 @@ function PricingPage() {
     ]),
   ];
 
-  // فهرست تکی پلن‌های اپ بدون تب مثل قبل سه‌ستونه است؛ پنل تب‌ها و پلن‌های پیش‌فرض سایت (چهار
-  // کارت) به اندازه‌ی تعداد کارت‌ها چیده می‌شوند
-  const renderPlans = (list: DisplayPlan[], sized = false) => (
-    <StaggerChildren className={planGridClass(sized ? list.length : 3)}>
+  // کارت‌ها همیشه به اندازه‌ی تعداد پلن‌ها چیده می‌شوند (چهار پلن: یک ردیف چهارتایی از lg)
+  const renderPlans = (list: DisplayPlan[]) => (
+    <StaggerChildren className={planGridClass(list.length)}>
       {list.map((plan) => {
         const state = planCtaState(plan, currentPlan);
         const isCurrent = state === "current";
@@ -456,7 +455,7 @@ function PricingPage() {
                 <p className="text-[11px] text-muted-foreground">{translateText(plan.desc)}</p>
               </div>
             </div>
-            <div className="mb-5 flex items-baseline gap-1.5">
+            <div className="mb-5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
               <span className="text-2xl font-black text-foreground">
                 {translateText(plan.price)}
               </span>
@@ -689,10 +688,7 @@ function PricingPage() {
                   tabIndex={0}
                   className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {renderPlans(
-                    plans.filter((p) => p.group === group),
-                    true,
-                  )}
+                  {renderPlans(plans.filter((p) => p.group === group))}
                   {table.rows.length ? renderComparison(filterComparison(table, mentions)) : null}
                 </div>
               );
@@ -700,7 +696,7 @@ function PricingPage() {
           </>
         ) : (
           <>
-            {renderPlans(plans, !fromApp)}
+            {renderPlans(plans)}
             {renderComparison(comparison)}
           </>
         )}
