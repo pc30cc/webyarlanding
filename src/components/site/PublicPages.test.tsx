@@ -433,6 +433,107 @@ describe("pricing with plans from the app API", () => {
   });
 });
 
+describe("pricing fallback plans when the plans API is unreachable", () => {
+  const pricing = routes.find(([path]) => path === "/pricing")!;
+  const offers = (html: string) =>
+    [...html.matchAll(/"name":"([^"]+)","price":"([0-9.]+)","priceCurrency":"([A-Z]+)"/g)].map(
+      (m) => [m[1], m[2], m[3]],
+    );
+  const cards = (container: HTMLElement) => [...container.querySelectorAll(".lg\\:grid-cols-4 h3")];
+  const popular = (container: HTMLElement) =>
+    cards(container)
+      .filter((h3) => h3.closest(".ring-2"))
+      .map((h3) => h3.textContent);
+
+  it("shows the four public plans in order with toman prices on the Persian site", () => {
+    const { container, html } = renderRoute(pricing, "fa");
+    expect(cards(container).map((h3) => h3.textContent)).toEqual([
+      "رایگان",
+      "استارتاپ",
+      "حرفه‌ای",
+      "تجاری",
+    ]);
+    const text = container.textContent ?? "";
+    for (const price of ["۳۹۹٬۰۰۰", "۱٬۴۹۰٬۰۰۰", "۵٬۰۰۰٬۰۰۰"]) expect(text).toContain(price);
+    expect(text).not.toContain("سازمانی");
+    expect(text).not.toContain("$");
+    expect(popular(container)).toEqual(["حرفه‌ای"]);
+    // چهار کارت در شبکه چهارستونه
+    expect(container.querySelector(".lg\\:grid-cols-4")?.children).toHaveLength(4);
+    // جدول مقایسه همان چهار پلن
+    expect(
+      [...container.querySelectorAll("thead th")].slice(1).map((th) => th.textContent),
+    ).toEqual(["رایگان", "استارتاپ", "حرفه‌ای", "تجاری"]);
+    expect(offers(html)).toEqual([
+      ["رایگان", "0", "IRR"],
+      ["استارتاپ", "3990000", "IRR"],
+      ["حرفه‌ای", "14900000", "IRR"],
+      ["تجاری", "50000000", "IRR"],
+    ]);
+  });
+
+  it("shows dollar prices and the localized plan names in other languages", () => {
+    const en = renderRoute(pricing, "en");
+    expect(cards(en.container).map((h3) => h3.textContent)).toEqual([
+      "Free",
+      "Startup",
+      "Pro",
+      "Business",
+    ]);
+    const text = en.container.textContent ?? "";
+    for (const price of ["$29", "$59", "$99"]) expect(text).toContain(price);
+    expect(text).not.toContain("Contact us");
+    expect(popular(en.container)).toEqual(["Pro"]);
+    // Business goes to the contact form, so its button says so instead of "Start free"
+    const ctas = [...en.container.querySelectorAll(".lg\\:grid-cols-4 a")].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute("href"),
+    ]);
+    expect(ctas[3]?.[0]).toBe("Contact sales");
+    expect(ctas[3]?.[1]).toMatch(/\/contact$/);
+    expect(ctas[2]?.[0]).toBe("Start free");
+    expect(offers(en.html)).toEqual([
+      ["Free", "0", "USD"],
+      ["Startup", "29", "USD"],
+      ["Pro", "59", "USD"],
+      ["Business", "99", "USD"],
+    ]);
+    const tr = renderRoute(pricing, "tr");
+    expect(cards(tr.container).map((h3) => h3.textContent)).toEqual([
+      "Ücretsiz",
+      "Girişim",
+      "Profesyonel",
+      "İşletme",
+    ]);
+    expect(tr.container.textContent).toContain("$59");
+  });
+
+  it("labels the yearly toggle as two months free, since yearly is 10x monthly", () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.plans = { ...settings.plans, showYearly: true };
+    const fa = renderRoute(pricing, "fa", { settings }).container.textContent ?? "";
+    expect(fa).toContain("۲ ماه رایگان");
+    expect(fa).not.toContain("۲۰٪");
+    const en = renderRoute(pricing, "en", { settings }).container.textContent ?? "";
+    expect(en).toContain("2 months free");
+    expect(en).not.toContain("20% off");
+  });
+
+  it("keeps calls and AI off the fallback plans when those features are switched off", () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.videoCall.enabled = false;
+    settings.aiMarketing.enabled = false;
+    const { container } = renderRoute(pricing, "fa", { settings });
+    expect(cards(container)).toHaveLength(4);
+    const text =
+      (container.querySelector(".lg\\:grid-cols-4")?.textContent ?? "") +
+      (container.querySelector("table")?.textContent ?? "");
+    expect(text).toContain("تعداد اپراتور");
+    for (const word of ["تماس صوتی", "مرکز تماس", "ضبط تماس", "هوش مصنوعی"])
+      expect(text).not.toContain(word);
+  });
+});
+
 describe("pricing tabs: human support and human + AI", () => {
   afterEach(() => {
     state.search = {};
@@ -591,7 +692,8 @@ describe("pricing tabs: human support and human + AI", () => {
     settings.aiMarketing.enabled = false;
     const { container } = renderRoute(pricing, "fa", { remotePlans: aiOnly, settings });
     expect(container.textContent).not.toContain("plan-ai-start");
-    expect(container.textContent).not.toContain("۴۹۰٬۰۰۰");
+    expect(container.textContent).not.toContain("استارتاپ");
+    expect(container.textContent).not.toContain("۳۹۹٬۰۰۰");
     expect(container.querySelector("table")).toBeNull();
   });
 

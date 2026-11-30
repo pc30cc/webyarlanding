@@ -4,7 +4,7 @@ import { LOCALE_INFO, type Locale } from "@/lib/locales";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Zap, Star, Crown, ChevronLeft } from "lucide-react";
+import { Check, CheckCircle2, Zap, Star, Crown, Rocket, ChevronLeft } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
@@ -23,6 +23,7 @@ import {
   type PricingGroup,
   type PublicPlan,
 } from "@/lib/plans";
+import { FALLBACK_COMPARISON, FALLBACK_PLANS } from "@/lib/plans-fallback";
 import { useCurrentPlanSlug } from "@/lib/useCurrentPlan";
 import { getPublicSeoPage } from "@/lib/seo.functions";
 import { buildPageMeta, buildBreadcrumbJsonLd, localizedUrl, safeJsonLdHtml } from "@/lib/seo-meta";
@@ -84,102 +85,6 @@ interface DisplayPlan {
   sortPrice: number;
 }
 
-/**
- * پلن‌های پیش‌فرض وقتی API پلن‌ها در دسترس نیست. قیمت‌های پیش‌فرض تومانی‌اند؛ زبان‌های
- * دیگر که قیمت دلاری نشان می‌دهند، به‌جای قیمت قدیمی «تماس بگیرید» می‌بینند.
- */
-function getPlans(period: "monthly" | "yearly", usd: boolean): DisplayPlan[] {
-  const plans = defaultPlans(period);
-  if (!usd) return plans;
-  return plans.map((plan) =>
-    plan.price === "رایگان"
-      ? plan
-      : { ...plan, price: "تماس بگیرید", unit: "", cta: "تماس با فروش" },
-  );
-}
-
-function defaultPlans(period: "monthly" | "yearly"): DisplayPlan[] {
-  return [
-    {
-      slug: "starter",
-      icon: Zap,
-      name: "شروع",
-      desc: "برای شروع و آزمایش وب‌یار",
-      price: "رایگان",
-      unit: "",
-      cta: "شروع کنید",
-      sortPrice: 0,
-      limits: [
-        { label: "تعداد اپراتور", value: "۱" },
-        { label: "گفتگوی ماهانه", value: "۵۰" },
-        { label: "تعداد دامنه", value: "۱" },
-      ],
-      features: ["ابزارک چت سایت", "مدیریت مخاطبین (CRM پایه)", "گزارش پایه", "پشتیبانی ایمیلی"],
-    },
-    {
-      slug: "professional",
-      icon: Star,
-      name: "حرفه‌ای",
-      desc: "برای تیم‌های در حال رشد",
-      price: period === "yearly" ? "۳۹۲٬۰۰۰" : "۴۹۰٬۰۰۰",
-      unit: period === "yearly" ? "تومان / ماه، سالانه" : "تومان / ماه",
-      cta: "شروع رایگان",
-      popular: true,
-      sortPrice: 490000,
-      limits: [
-        { label: "تعداد اپراتور", value: "۵" },
-        { label: "گفتگوی ماهانه", value: "نامحدود" },
-        { label: "تعداد دامنه", value: "۳" },
-      ],
-      features: [
-        "ابزارک چت سایت",
-        "تماس صوتی و تصویری HD",
-        "دستیار هوش مصنوعی",
-        "اتوماسیون و پایگاه دانش",
-        "CRM کامل + برچسب‌گذاری",
-        "اتصال به واتساپ و تلگرام",
-        "گزارش و تحلیل کامل",
-      ],
-    },
-    {
-      slug: "enterprise",
-      icon: Crown,
-      name: "سازمانی",
-      desc: "برای کسب‌وکارهای بزرگ",
-      price: "تماس بگیرید",
-      unit: "",
-      cta: "تماس با فروش",
-      sortPrice: Infinity,
-      limits: [
-        { label: "تعداد اپراتور", value: "نامحدود" },
-        { label: "گفتگوی ماهانه", value: "نامحدود" },
-        { label: "تعداد دامنه", value: "نامحدود" },
-      ],
-      features: [
-        "همه امکانات پلن حرفه‌ای",
-        "چند دامنه هم‌زمان",
-        "مرکز تماس و صف تماس",
-        "حذف برند وب‌یار از ابزارک",
-      ],
-    },
-  ];
-}
-
-const staticComparison = {
-  plans: ["رایگان", "حرفه‌ای", "سازمانی"],
-  rows: [
-    { label: "تعداد اپراتور", values: ["۱", "۵", "نامحدود"] },
-    { label: "گفتگوی ماهانه", values: ["۵۰", "نامحدود", "نامحدود"] },
-    { label: "تعداد دامنه", values: ["۱", "۳", "نامحدود"] },
-    { label: "تماس تصویری HD", values: [false, true, true] },
-    { label: "دستیار هوش مصنوعی", values: [false, true, true] },
-    { label: "CRM و مدیریت مشتریان", values: ["پایه", "کامل", "کامل"] },
-    { label: "اتوماسیون و پایگاه دانش", values: [false, true, true] },
-    { label: "ارتباط چندکاناله (واتساپ، تلگرام)", values: [false, true, true] },
-    { label: "گزارش و تحلیل", values: ["پایه", "کامل", "کامل"] },
-  ] as { label: string; values: (string | boolean)[] }[],
-};
-
 const PLAN_ICONS = [Zap, Star, Crown];
 
 // وقتی videoCall.enabled یا aiMarketing.enabled خاموش است، هر آیتم امکانات/محدودیت یا ردیف
@@ -193,6 +98,7 @@ const CALL_KEYWORDS = [
   "مرکز تماس",
   "صف تماس",
   "اشتراک‌گذاری صفحه",
+  "ضبط تماس",
 ];
 const AI_KEYWORDS = ["هوش مصنوعی", "دستیار هوشمند", "ایجنت"];
 function mentionsCall(text: string): boolean {
@@ -284,7 +190,12 @@ function mapRemotePlans(
             ? { price: perMonth, currency: "USD" }
             : { price: perMonth * 10, currency: "IRR" }
           : undefined,
-      cta: isFree ? "شروع کنید" : perMonth ? "شروع رایگان" : "تماس با فروش",
+      // پلن enterprise (تجاری) در renderPlans به /contact می‌رود؛ برچسب دکمه باید با همان مقصد بخواند
+      cta: isFree
+        ? "شروع کنید"
+        : perMonth && plan.slug !== "enterprise"
+          ? "شروع رایگان"
+          : "تماس با فروش",
       popular: plan.popular,
       limits: plan.limits,
       features: plan.features,
@@ -293,6 +204,21 @@ function mapRemotePlans(
       sortPrice: isFree ? 0 : planSortPrice(plan),
     };
   });
+}
+
+/** آیکن کارت پلن‌های پیش‌فرض: رایگان، استارتاپ، حرفه‌ای، تجاری */
+const FALLBACK_ICONS = [Zap, Rocket, Star, Crown];
+
+/**
+ * پلن‌های پیش‌فرض سایت وقتی API پلن‌ها در دسترس نیست (FALLBACK_PLANS) با همان قواعد نمایش
+ * پلن‌های همگام‌شده: قیمت تومانی در سایت فارسی و قیمت دلاری در بقیه زبان‌ها. بدون تب.
+ */
+function fallbackPlans(period: "monthly" | "yearly", locale: Locale, usd: boolean): DisplayPlan[] {
+  return mapRemotePlans(FALLBACK_PLANS, period, locale, usd).map((plan, i) => ({
+    ...plan,
+    icon: FALLBACK_ICONS[i] ?? Star,
+    group: undefined,
+  }));
 }
 
 /**
@@ -396,7 +322,7 @@ function PricingPage() {
   const fromApp = remoteAll.length > 0;
   const plans = fromApp
     ? remoteAll.filter((p) => aiEnabled || p.group !== "human_ai")
-    : stripMentions(getPlans(activePeriod, usd), mentions);
+    : stripMentions(fallbackPlans(activePeriod, i18n.locale, usd), mentions);
   // پلن‌های پیش‌فرض سایت تب ندارند؛ تب‌ها فقط وقتی هر دو گروه حداقل یک پلن دارند
   const groups = fromApp ? PRICING_GROUPS.filter((g) => plans.some((p) => p.group === g)) : [];
   const tabbed = groups.length === PRICING_GROUPS.length;
@@ -407,13 +333,17 @@ function PricingPage() {
   // جدول هر تب فقط ستون‌های همان تب (داده‌ی قدیمی بدون comparisons از جدول کلی برش می‌خورد)
   const groupComparison = (group: PricingGroup): PlansComparison =>
     comparisonForGroup(remotePlans as NonNullable<typeof remotePlans>, group);
-  // بدون تب: یک جدول مثل قبل (جدول همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت)
+  // بدون تب: یک جدول مثل قبل (جدول همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت با نام
+  // کارت‌ها به زبان صفحه)
   const singleComparison = fromApp && groups[0] ? groupComparison(groups[0]) : undefined;
+  const fallbackComparison: PlansComparison = fromApp
+    ? FALLBACK_COMPARISON
+    : { ...FALLBACK_COMPARISON, plans: plans.map((p) => p.name) };
   const comparison: PlansComparison =
     fromApp && !groups[0]
       ? { plans: [], rows: [] }
       : filterComparison(
-          singleComparison?.rows.length ? singleComparison : staticComparison,
+          singleComparison?.rows.length ? singleComparison : fallbackComparison,
           mentions,
         );
   const pricingUrl = localizedUrl(settings, i18n.locale, "/pricing");
@@ -486,7 +416,8 @@ function PricingPage() {
     ]),
   ];
 
-  // فهرست تکی بدون تب مثل قبل سه‌ستونه است؛ فقط پنل تب‌ها به اندازه‌ی تعداد کارت‌ها چیده می‌شود
+  // فهرست تکی پلن‌های اپ بدون تب مثل قبل سه‌ستونه است؛ پنل تب‌ها و پلن‌های پیش‌فرض سایت (چهار
+  // کارت) به اندازه‌ی تعداد کارت‌ها چیده می‌شوند
   const renderPlans = (list: DisplayPlan[], sized = false) => (
     <StaggerChildren className={planGridClass(sized ? list.length : 3)}>
       {list.map((plan) => {
@@ -700,7 +631,7 @@ function PricingPage() {
                           : "bg-success/15 text-success"
                       }`}
                     >
-                      {translateText("۲۰٪ تخفیف")}
+                      {translateText("۲ ماه رایگان")}
                     </span>
                   )}
                 </button>
@@ -769,7 +700,7 @@ function PricingPage() {
           </>
         ) : (
           <>
-            {renderPlans(plans)}
+            {renderPlans(plans, !fromApp)}
             {renderComparison(comparison)}
           </>
         )}
