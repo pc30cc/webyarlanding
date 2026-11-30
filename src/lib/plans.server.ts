@@ -5,9 +5,13 @@ import {
   HIDDEN_LIMIT_KEYS,
   LIMIT_LABELS_FA,
   NOT_OFFERED_FEATURE_KEYS,
+  PRICING_GROUPS,
+  parsePricingGroup,
   planHasFeature,
   type PlansComparison,
+  type PricingGroup,
   type PublicPlan,
+  type RemotePlans,
 } from "./plans";
 import { loadSettings } from "./settings.server";
 
@@ -22,6 +26,10 @@ interface RemotePlan {
   sort_order?: number;
   localized?: Record<string, { name?: string; description?: string }>;
   default_currency?: string;
+  /** تب صفحه قیمت‌گذاری: human یا human_ai (غایب = human) */
+  pricing_group?: string;
+  /** برچسب «پیشنهادی» که سوپرادمین روی کارت پلن در اپلیکیشن می‌گذارد */
+  is_popular?: boolean;
 }
 
 /** مبلغ ذخیره‌شده در اپلیکیشن ریال است؛ نمایش سایت تومان است */
@@ -45,11 +53,7 @@ function limitText(value: unknown): string {
   return new Intl.NumberFormat("fa-IR").format(n);
 }
 
-function normalize(
-  remote: RemotePlan,
-  index: number,
-  total: number,
-): PublicPlan {
+function normalize(remote: RemotePlan, index: number): PublicPlan {
   const fa = remote.localized?.["fa"];
   const entitlements = remote.entitlements ?? {};
   const limits = remote.limits ?? {};
@@ -88,8 +92,9 @@ function normalize(
     defaultCurrency: remote.default_currency?.trim().toUpperCase() || undefined,
     features,
     limits: limitRows,
-    // پلن میانی معمولاً پیشنهادی است
-    popular: total >= 3 && index === 1,
+    // در loadRemotePlans از is_popular یا (API قدیمی) پلن میانی هر تب تعیین می‌شود
+    popular: false,
+    group: parsePricingGroup(remote.pricing_group),
   };
 }
 
@@ -140,11 +145,41 @@ function buildComparison(
   return { plans: plans.map((p) => p.name), rows };
 }
 
+/**
+ * برچسب «پیشنهادی»: اگر API روی حداقل یک پلن is_popular بولی بفرستد، دقیقاً همان (چند پلن هم
+ * می‌توانند پیشنهادی باشند)؛ وگرنه (API قدیمی) پلن میانی هر تبی که حداقل ۳ پلن دارد.
+ */
+function applyPopular(remotes: RemotePlan[], plans: PublicPlan[]): void {
+  if (remotes.some((r) => typeof r.is_popular === "boolean")) {
+    plans.forEach((plan, i) => {
+      plan.popular = remotes[i]?.is_popular === true;
+    });
+    return;
+  }
+  for (const group of PRICING_GROUPS) {
+    const members = plans.filter((p) => p.group === group);
+    if (members.length >= 3) (members[1] as PublicPlan).popular = true;
+  }
+}
+
+/** جدول مقایسه جداگانه برای پلن‌های هر تب */
+function buildGroupComparisons(
+  remotes: RemotePlan[],
+  plans: PublicPlan[],
+): Record<PricingGroup, PlansComparison> {
+  const result = {} as Record<PricingGroup, PlansComparison>;
+  for (const group of PRICING_GROUPS) {
+    const indexes = plans.flatMap((p, i) => (p.group === group ? [i] : []));
+    result[group] = buildComparison(
+      indexes.map((i) => remotes[i] as RemotePlan),
+      indexes.map((i) => plans[i] as PublicPlan),
+    );
+  }
+  return result;
+}
+
 /** خواندن پلن‌ها از API اپلیکیشن — در صورت خطا null تا سایت پلن‌های پیش‌فرض را نشان دهد */
-export async function loadRemotePlans(): Promise<{
-  plans: PublicPlan[];
-  comparison: PlansComparison;
-} | null> {
+export async function loadRemotePlans(): Promise<RemotePlans | null> {
   try {
     const settings = await loadSettings();
     if (!settings.plans?.enabled) return null;
@@ -165,8 +200,13 @@ export async function loadRemotePlans(): Promise<{
     if (remotes.length === 0) return null;
     remotes.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
 
-    const plans = remotes.map((r, i) => normalize(r, i, remotes.length));
-    return { plans, comparison: buildComparison(remotes, plans) };
+    const plans = remotes.map((r, i) => normalize(r, i));
+    applyPopular(remotes, plans);
+    return {
+      plans,
+      comparison: buildComparison(remotes, plans),
+      comparisons: buildGroupComparisons(remotes, plans),
+    };
   } catch (error) {
     console.error("loadRemotePlans failed:", error);
     return null;

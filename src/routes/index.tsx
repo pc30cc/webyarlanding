@@ -537,7 +537,7 @@ function IndexPage() {
           price: "0",
           // سایت فارسی به ریال، زبان‌های دیگر به دلار (همان ارز صفحه قیمت‌ها)
           priceCurrency: LOCALE_INFO[i18n.locale].currency === "USD" ? "USD" : "IRR",
-          name: "شروع",
+          name: "رایگان",
         },
       ],
     },

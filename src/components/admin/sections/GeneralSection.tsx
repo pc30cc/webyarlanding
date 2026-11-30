@@ -578,6 +578,32 @@ export default function GeneralSection() {
                   }
                 />
               </div>
+              <Field label="تب پیش‌فرض صفحه قیمت‌گذاری">
+                <Select
+                  value={form.plans.defaultTab === "human" ? "human" : "human_ai"}
+                  onValueChange={(v) =>
+                    setForm((f) => ({
+                      ...f,
+                      plans: {
+                        ...f.plans,
+                        defaultTab: v === "human" ? "human" : "human_ai",
+                      },
+                    }))
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="human">پشتیبانی انسانی</SelectItem>
+                    <SelectItem value="human_ai">انسان + هوش مصنوعی</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="text-xs text-muted-foreground">
+                  وقتی پلن‌ها در هر دو تب هستند، صفحه قیمت‌گذاری با این تب باز می‌شود. برچسب
+                  «پیشنهادی» و تب هر پلن را سوپرادمین روی کارت همان پلن در اپلیکیشن تعیین می‌کند.
+                </span>
+              </Field>
               <div className="flex items-center justify-between">
                 <div className="flex flex-col gap-0.5">
                   <Label>قیمت دلاری برای بازدیدکننده خارج از ایران</Label>

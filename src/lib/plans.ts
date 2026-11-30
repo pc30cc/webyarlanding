@@ -20,13 +20,118 @@ export interface PublicPlan {
   features: string[];
   /** محدودیت‌های کلیدی با برچسب فارسی */
   limits: { label: string; value: string }[];
+  /** برچسب «پیشنهادی» (is_popular در اپلیکیشن، یا در API قدیمی پلن میانی هر تب) */
   popular: boolean;
+  /** تب صفحه قیمت‌گذاری (pricing_group در اپلیکیشن)؛ مقدار ناشناخته یا غایب یعنی human */
+  group: PricingGroup;
+}
+
+/** دو تب صفحه قیمت‌گذاری: «پشتیبانی انسانی» و «انسان + هوش مصنوعی» */
+export type PricingGroup = "human" | "human_ai";
+export const PRICING_GROUPS: readonly PricingGroup[] = ["human", "human_ai"];
+
+/** برچسب فارسی تب‌ها (پنل مدیریت و سایت فارسی؛ زبان‌های دیگر سایت فارسی از site-translations.*.json) */
+export const PRICING_GROUP_LABELS_FA: Record<PricingGroup, string> = {
+  human: "پشتیبانی انسانی",
+  human_ai: "انسان + هوش مصنوعی",
+};
+
+/** برچسب انگلیسی تب‌ها برای سایت انگلیسی (Respok) */
+export const PRICING_GROUP_LABELS_EN: Record<PricingGroup, string> = {
+  human: "Human support",
+  human_ai: "Human + AI",
+};
+
+/** مقدار pricing_group از API؛ غایب یا ناشناخته = human */
+export function parsePricingGroup(value: unknown): PricingGroup {
+  return value === "human_ai" ? "human_ai" : "human";
+}
+
+/** تب پیش‌فرض ذخیره‌شده در تنظیمات؛ مقدار ناشناخته = human_ai */
+export function parseDefaultTab(value: unknown): PricingGroup {
+  return value === "human" ? "human" : "human_ai";
+}
+
+/** پارامتر ?plans= آدرس صفحه قیمت‌گذاری (human یا ai) */
+export type PlansTabParam = "human" | "ai";
+export function tabFromParam(value: unknown): PricingGroup | undefined {
+  if (value === "human") return "human";
+  if (value === "ai") return "human_ai";
+  return undefined;
+}
+export function tabToParam(group: PricingGroup): PlansTabParam {
+  return group === "human_ai" ? "ai" : "human";
+}
+
+/**
+ * قیمت ماهانه‌ی مقایسه پلن‌ها (sortPrice) مستقل از ارز نمایش صفحه: اول قیمت تومانی (ماهانه، بعد
+ * سالانه ÷ ۱۲) که قیمت اصلی پلن در اپلیکیشن است و فقط اگر پلن قیمت تومانی ندارد قیمت دلاری.
+ * رایگان ۰ و پلن بدون قیمت در هیچ ارزی (تماس بگیرید) بی‌نهایت. این‌طور دکمه‌ی کاربر واردشده در
+ * صفحه دلاری (en/tr یا بازدیدکننده خارجی) همان نتیجه‌ی صفحه تومانی را دارد.
+ */
+export function planSortPrice(plan: {
+  isFree: boolean;
+  monthly: number | null;
+  yearly: number | null;
+  usdMonthly?: number | null | undefined;
+  usdYearly?: number | null | undefined;
+}): number {
+  if (plan.isFree) return 0;
+  const perMonth = (monthly?: number | null, yearly?: number | null) =>
+    monthly && monthly > 0 ? monthly : yearly && yearly > 0 ? yearly / 12 : undefined;
+  return (
+    perMonth(plan.monthly, plan.yearly) ?? perMonth(plan.usdMonthly, plan.usdYearly) ?? Infinity
+  );
+}
+
+export type PlanCtaState = "default" | "current" | "upgrade" | "blocked";
+
+/**
+ * دکمه کارت برای کاربر واردشده با مقایسه قیمت ماهانه (نه جایگاه در فهرست)، چون پلن‌ها در دو
+ * تب‌اند: پلن فعلی «پلن فعلی شما»، پلن رایگان یا ارزان‌تر «در دسترس نیست» و بقیه «ارتقاء پلن» —
+ * پس رفتن از پلن انسانی به پلن گران‌تر «انسان + هوش مصنوعی» ارتقاء است. sortPrice رایگان ۰ و
+ * قیمت اعلام‌نشده (تماس بگیرید) بی‌نهایت است؛ بدون پلن فعلی (مهمان) default.
+ */
+export function planCtaState(
+  plan: { slug: string; sortPrice: number },
+  current: { slug: string; sortPrice: number } | undefined,
+): PlanCtaState {
+  if (!current) return "default";
+  if (plan.slug === current.slug) return "current";
+  if (plan.sortPrice === 0 || plan.sortPrice < current.sortPrice) return "blocked";
+  return "upgrade";
 }
 
 export interface PlansComparison {
   /** ستون‌ها به ترتیب پلن‌ها */
   plans: string[];
   rows: { label: string; values: (string | boolean)[] }[];
+}
+
+/** خروجی همگام‌سازی پلن‌ها: comparison همه پلن‌ها و comparisons جدول هر تب جداگانه */
+export interface RemotePlans {
+  plans: PublicPlan[];
+  comparison: PlansComparison;
+  comparisons?: Record<PricingGroup, PlansComparison> | undefined;
+}
+
+/**
+ * جدول مقایسه یک تب: جدول جداگانه‌ی همان تب (comparisons) اگر با تعداد پلن‌های تب جور باشد،
+ * وگرنه (داده‌ی قدیمی بدون comparisons) ستون‌های همان تب از جدول کلی برداشته می‌شود.
+ */
+export function comparisonForGroup(remote: RemotePlans, group: PricingGroup): PlansComparison {
+  const indexes = remote.plans.flatMap((plan, i) =>
+    parsePricingGroup(plan.group) === group ? [i] : [],
+  );
+  const own = remote.comparisons?.[group];
+  if (own && own.plans.length === indexes.length) return own;
+  return {
+    plans: indexes.map((i) => remote.comparison.plans[i] ?? remote.plans[i]?.name ?? ""),
+    rows: remote.comparison.rows.map((row) => ({
+      label: row.label,
+      values: indexes.map((i) => row.values[i] ?? false),
+    })),
+  };
 }
 
 /** برچسب فارسی امکانات (کلیدهای entitlements در اپلیکیشن) */
@@ -115,10 +220,7 @@ export const HIDDEN_LIMIT_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** آیا پلن این قابلیت را واقعاً دارد؟ (کلید غایب = پیش‌فرض اپ) */
-export function planHasFeature(
-  entitlements: Record<string, unknown>,
-  key: string,
-): boolean {
+export function planHasFeature(entitlements: Record<string, unknown>, key: string): boolean {
   if (NOT_OFFERED_FEATURE_KEYS.has(key)) return false;
   const value = entitlements[key];
   return value === true || (value === undefined && DEFAULT_ON_FEATURE_KEYS.has(key));

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType, ReactNode } from "react";
@@ -14,13 +14,14 @@ import { LEGAL_TR } from "@/lib/legal-tr";
 const state = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   pathname: "/",
+  search: {} as Record<string, unknown>,
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => (options: unknown) => ({
     options,
     fullPath: path,
     useLoaderData: () => state.data[path.replace(/\/$/, "") || "/"],
-    useSearch: () => ({}),
+    useSearch: () => state.search,
   }),
   getRouteApi: () => ({ useLoaderData: () => state.data["root"] }),
   Link: ({
@@ -391,7 +392,7 @@ describe("pricing with plans from the app API", () => {
       // قیمت اعلام نشده: «تماس بگیرید»، نه رایگان
       plan("enterprise", {}),
     ],
-    comparison: { columns: [], rows: [] },
+    comparison: { plans: [], rows: [] },
   };
   const pricing = routes.find(([path]) => path === "/pricing")!;
   const offers = (html: string) =>
@@ -429,5 +430,293 @@ describe("pricing with plans from the app API", () => {
       ["0", "USD"],
       ["29", "USD"],
     ]);
+  });
+});
+
+describe("pricing fallback plans when the plans API is unreachable", () => {
+  const pricing = routes.find(([path]) => path === "/pricing")!;
+  const offers = (html: string) =>
+    [...html.matchAll(/"name":"([^"]+)","price":"([0-9.]+)","priceCurrency":"([A-Z]+)"/g)].map(
+      (m) => [m[1], m[2], m[3]],
+    );
+  const cards = (container: HTMLElement) => [...container.querySelectorAll(".lg\\:grid-cols-4 h3")];
+  const popular = (container: HTMLElement) =>
+    cards(container)
+      .filter((h3) => h3.closest(".ring-2"))
+      .map((h3) => h3.textContent);
+
+  it("shows the four public plans in order with toman prices on the Persian site", () => {
+    const { container, html } = renderRoute(pricing, "fa");
+    expect(cards(container).map((h3) => h3.textContent)).toEqual([
+      "رایگان",
+      "استارتاپ",
+      "حرفه‌ای",
+      "تجاری",
+    ]);
+    const text = container.textContent ?? "";
+    for (const price of ["۳۹۹٬۰۰۰", "۱٬۴۹۰٬۰۰۰", "۵٬۰۰۰٬۰۰۰"]) expect(text).toContain(price);
+    expect(text).not.toContain("سازمانی");
+    expect(text).not.toContain("$");
+    expect(popular(container)).toEqual(["حرفه‌ای"]);
+    // چهار کارت در شبکه چهارستونه
+    expect(container.querySelector(".lg\\:grid-cols-4")?.children).toHaveLength(4);
+    // جدول مقایسه همان چهار پلن
+    expect(
+      [...container.querySelectorAll("thead th")].slice(1).map((th) => th.textContent),
+    ).toEqual(["رایگان", "استارتاپ", "حرفه‌ای", "تجاری"]);
+    expect(offers(html)).toEqual([
+      ["رایگان", "0", "IRR"],
+      ["استارتاپ", "3990000", "IRR"],
+      ["حرفه‌ای", "14900000", "IRR"],
+      ["تجاری", "50000000", "IRR"],
+    ]);
+  });
+
+  it("shows dollar prices and the localized plan names in other languages", () => {
+    const en = renderRoute(pricing, "en");
+    expect(cards(en.container).map((h3) => h3.textContent)).toEqual([
+      "Free",
+      "Startup",
+      "Pro",
+      "Business",
+    ]);
+    const text = en.container.textContent ?? "";
+    for (const price of ["$29", "$59", "$99"]) expect(text).toContain(price);
+    expect(text).not.toContain("Contact us");
+    expect(popular(en.container)).toEqual(["Pro"]);
+    // Business goes to the contact form, so its button says so instead of "Start free"
+    const ctas = [...en.container.querySelectorAll(".lg\\:grid-cols-4 a")].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute("href"),
+    ]);
+    expect(ctas[3]?.[0]).toBe("Contact sales");
+    expect(ctas[3]?.[1]).toMatch(/\/contact$/);
+    expect(ctas[2]?.[0]).toBe("Start free");
+    expect(offers(en.html)).toEqual([
+      ["Free", "0", "USD"],
+      ["Startup", "29", "USD"],
+      ["Pro", "59", "USD"],
+      ["Business", "99", "USD"],
+    ]);
+    const tr = renderRoute(pricing, "tr");
+    expect(cards(tr.container).map((h3) => h3.textContent)).toEqual([
+      "Ücretsiz",
+      "Girişim",
+      "Profesyonel",
+      "İşletme",
+    ]);
+    expect(tr.container.textContent).toContain("$59");
+  });
+
+  it("labels the yearly toggle as two months free, since yearly is 10x monthly", () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.plans = { ...settings.plans, showYearly: true };
+    const fa = renderRoute(pricing, "fa", { settings }).container.textContent ?? "";
+    expect(fa).toContain("۲ ماه رایگان");
+    expect(fa).not.toContain("۲۰٪");
+    const en = renderRoute(pricing, "en", { settings }).container.textContent ?? "";
+    expect(en).toContain("2 months free");
+    expect(en).not.toContain("20% off");
+  });
+
+  it("keeps calls and AI off the fallback plans when those features are switched off", () => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.videoCall.enabled = false;
+    settings.aiMarketing.enabled = false;
+    const { container } = renderRoute(pricing, "fa", { settings });
+    expect(cards(container)).toHaveLength(4);
+    const text =
+      (container.querySelector(".lg\\:grid-cols-4")?.textContent ?? "") +
+      (container.querySelector("table")?.textContent ?? "");
+    expect(text).toContain("تعداد اپراتور");
+    for (const word of ["تماس صوتی", "مرکز تماس", "ضبط تماس", "هوش مصنوعی"])
+      expect(text).not.toContain(word);
+  });
+});
+
+describe("pricing tabs: human support and human + AI", () => {
+  afterEach(() => {
+    state.search = {};
+  });
+  const plan = (slug: string, group: string | undefined, extra: Record<string, unknown> = {}) => ({
+    slug,
+    name: `plan-${slug}`,
+    description: "",
+    isFree: false,
+    monthly: null,
+    yearly: null,
+    usdMonthly: null,
+    usdYearly: null,
+    features: [],
+    limits: [],
+    popular: false,
+    ...(group ? { group } : {}),
+    ...extra,
+  });
+  const comparison = (names: string[]) => ({
+    plans: names,
+    rows: [{ label: "تعداد اپراتور", values: names.map(() => "۱") }],
+  });
+  const remotePlans = {
+    plans: [
+      plan("free", "human", { isFree: true, monthly: 0, yearly: 0, usdMonthly: 0, usdYearly: 0 }),
+      plan("basic", "human", { monthly: 200000, usdMonthly: 10 }),
+      plan("ai-start", "human_ai", { monthly: 300000, usdMonthly: 15, popular: true }),
+      plan("ai-pro", "human_ai", { monthly: 900000, usdMonthly: 45 }),
+    ],
+    comparison: comparison(["plan-free", "plan-basic", "plan-ai-start", "plan-ai-pro"]),
+    comparisons: {
+      human: comparison(["plan-free", "plan-basic"]),
+      human_ai: comparison(["plan-ai-start", "plan-ai-pro"]),
+    },
+  };
+  const pricing = routes.find(([path]) => path === "/pricing")!;
+  const withPlans = (patch: (settings: typeof DEFAULT_SETTINGS) => void = () => {}) => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    patch(settings);
+    return { remotePlans, settings };
+  };
+  const selectedTab = (container: HTMLElement) =>
+    container.querySelector('[role="tab"][aria-selected="true"]')?.id;
+  const panel = (container: HTMLElement, group: string) =>
+    container.querySelector<HTMLElement>(`#pricing-panel-${group}`);
+
+  it("server-renders both panels and hides the inactive one", () => {
+    const { container } = renderRoute(pricing, "fa", withPlans());
+    const tabs = container.querySelectorAll('[role="tablist"] [role="tab"]');
+    expect([...tabs].map((t) => t.textContent)).toEqual(["پشتیبانی انسانی", "انسان + هوش مصنوعی"]);
+    // Default setting: human_ai
+    expect(selectedTab(container)).toBe("pricing-tab-human_ai");
+    const human = panel(container, "human");
+    const ai = panel(container, "human_ai");
+    expect(human?.getAttribute("role")).toBe("tabpanel");
+    expect(human?.hasAttribute("hidden")).toBe(true);
+    expect(ai?.hasAttribute("hidden")).toBe(false);
+    expect(ai?.getAttribute("aria-labelledby")).toBe("pricing-tab-human_ai");
+    expect(container.querySelector("#pricing-tab-human")?.getAttribute("aria-controls")).toBe(
+      "pricing-panel-human",
+    );
+    expect(container.querySelector("#pricing-tab-human")?.getAttribute("tabindex")).toBe("-1");
+    // Every plan is in the HTML, each in its own panel, with its own comparison table
+    expect(human?.textContent).toContain("plan-basic");
+    expect(human?.textContent).not.toContain("plan-ai-start");
+    expect(ai?.textContent).toContain("plan-ai-pro");
+    expect(ai?.textContent).not.toContain("plan-free");
+    expect([...(human?.querySelectorAll("th") ?? [])].map((th) => th.textContent)).toEqual([
+      "امکانات",
+      "plan-free",
+      "plan-basic",
+    ]);
+    // The popular badge comes from the plan, not from its position
+    expect(ai?.textContent).toContain("پیشنهادی");
+    expect(human?.textContent).not.toContain("پیشنهادی");
+  });
+
+  it("sizes each panel's card grid to its number of plans", () => {
+    const { container } = renderRoute(pricing, "fa", withPlans());
+    // Two plans per tab: two centred columns, no empty third column
+    for (const group of ["human", "human_ai"]) {
+      const grid = panel(container, group)?.firstElementChild;
+      expect(grid?.className).toContain("sm:grid-cols-2");
+      expect(grid?.className).toContain("mx-auto");
+      expect(grid?.className).not.toContain("sm:grid-cols-3");
+    }
+    // The one-list page without tabs keeps today's three-column grid
+    const humanOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human"),
+    };
+    const single = renderRoute(pricing, "fa", { remotePlans: humanOnly });
+    expect(single.container.querySelector(".sm\\:grid-cols-3")).not.toBeNull();
+  });
+
+  it("opens the tab chosen in the admin settings", () => {
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.plans.defaultTab = "human";
+      }),
+    );
+    expect(selectedTab(container)).toBe("pricing-tab-human");
+    expect(panel(container, "human_ai")?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("lets ?plans= override the setting", () => {
+    state.search = { plans: "human" };
+    expect(selectedTab(renderRoute(pricing, "fa", withPlans()).container)).toBe(
+      "pricing-tab-human",
+    );
+    state.search = { plans: "ai" };
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.plans.defaultTab = "human";
+      }),
+    );
+    expect(selectedTab(container)).toBe("pricing-tab-human_ai");
+  });
+
+  it("renders one list without tabs when a group has no plans", () => {
+    const humanOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human"),
+    };
+    const { container } = renderRoute(pricing, "fa", { remotePlans: humanOnly });
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(container.textContent).toContain("plan-basic");
+    // Plans from an older API carry no group: they all count as human, so no tabs either
+    const legacy = renderRoute(pricing, "fa", {
+      remotePlans: { ...remotePlans, plans: remotePlans.plans.map(({ group: _g, ...p }) => p) },
+    });
+    expect(legacy.container.querySelector('[role="tablist"]')).toBeNull();
+    expect(legacy.container.textContent).toContain("plan-ai-pro");
+    // The one table has a column for every plan shown, not the stale two-column "human" table
+    expect([...legacy.container.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
+      "امکانات",
+      "plan-free",
+      "plan-basic",
+      "plan-ai-start",
+      "plan-ai-pro",
+    ]);
+  });
+
+  it("shows no made-up plans when the AI switch hides every synced plan", () => {
+    const aiOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human_ai"),
+    };
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.aiMarketing.enabled = false;
+    const { container } = renderRoute(pricing, "fa", { remotePlans: aiOnly, settings });
+    expect(container.textContent).not.toContain("plan-ai-start");
+    expect(container.textContent).not.toContain("استارتاپ");
+    expect(container.textContent).not.toContain("۳۹۹٬۰۰۰");
+    expect(container.querySelector("table")).toBeNull();
+  });
+
+  it("hides the human + AI tab and its plans when AI is switched off", () => {
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.aiMarketing.enabled = false;
+      }),
+    );
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.textContent).toContain("plan-basic");
+    expect(container.textContent).not.toContain("plan-ai-start");
+    expect(container.textContent).not.toContain("انسان + هوش مصنوعی");
+  });
+
+  it("translates the tab labels", () => {
+    const labels = (locale: Locale) =>
+      [...renderRoute(pricing, locale, withPlans()).container.querySelectorAll('[role="tab"]')].map(
+        (t) => t.textContent,
+      );
+    expect(labels("en")).toEqual(["Human support", "Human + AI"]);
+    expect(labels("tr")).toEqual(["İnsan desteği", "İnsan + Yapay Zekâ"]);
   });
 });
