@@ -392,7 +392,7 @@ describe("pricing with plans from the app API", () => {
       // قیمت اعلام نشده: «تماس بگیرید»، نه رایگان
       plan("enterprise", {}),
     ],
-    comparison: { columns: [], rows: [] },
+    comparison: { plans: [], rows: [] },
   };
   const pricing = routes.find(([path]) => path === "/pricing")!;
   const offers = (html: string) =>
@@ -511,6 +511,24 @@ describe("pricing tabs: human support and human + AI", () => {
     expect(human?.textContent).not.toContain("پیشنهادی");
   });
 
+  it("sizes each panel's card grid to its number of plans", () => {
+    const { container } = renderRoute(pricing, "fa", withPlans());
+    // Two plans per tab: two centred columns, no empty third column
+    for (const group of ["human", "human_ai"]) {
+      const grid = panel(container, group)?.firstElementChild;
+      expect(grid?.className).toContain("sm:grid-cols-2");
+      expect(grid?.className).toContain("mx-auto");
+      expect(grid?.className).not.toContain("sm:grid-cols-3");
+    }
+    // The one-list page without tabs keeps today's three-column grid
+    const humanOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human"),
+    };
+    const single = renderRoute(pricing, "fa", { remotePlans: humanOnly });
+    expect(single.container.querySelector(".sm\\:grid-cols-3")).not.toBeNull();
+  });
+
   it("opens the tab chosen in the admin settings", () => {
     const { container } = renderRoute(
       pricing,
@@ -554,6 +572,27 @@ describe("pricing tabs: human support and human + AI", () => {
     });
     expect(legacy.container.querySelector('[role="tablist"]')).toBeNull();
     expect(legacy.container.textContent).toContain("plan-ai-pro");
+    // The one table has a column for every plan shown, not the stale two-column "human" table
+    expect([...legacy.container.querySelectorAll("th")].map((th) => th.textContent)).toEqual([
+      "امکانات",
+      "plan-free",
+      "plan-basic",
+      "plan-ai-start",
+      "plan-ai-pro",
+    ]);
+  });
+
+  it("shows no made-up plans when the AI switch hides every synced plan", () => {
+    const aiOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human_ai"),
+    };
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    settings.aiMarketing.enabled = false;
+    const { container } = renderRoute(pricing, "fa", { remotePlans: aiOnly, settings });
+    expect(container.textContent).not.toContain("plan-ai-start");
+    expect(container.textContent).not.toContain("۴۹۰٬۰۰۰");
+    expect(container.querySelector("table")).toBeNull();
   });
 
   it("hides the human + AI tab and its plans when AI is switched off", () => {

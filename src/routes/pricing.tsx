@@ -4,23 +4,18 @@ import { LOCALE_INFO, type Locale } from "@/lib/locales";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import {
-  Check,
-  CheckCircle2,
-  Zap,
-  Star,
-  Crown,
-  ChevronLeft,
-} from "lucide-react";
+import { Check, CheckCircle2, Zap, Star, Crown, ChevronLeft } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
 import {
   PRICING_GROUPS,
   PRICING_GROUP_LABELS_FA,
+  comparisonForGroup,
   parseDefaultTab,
   parsePricingGroup,
   planCtaState,
+  planSortPrice,
   tabFromParam,
   tabToParam,
   type PlansComparison,
@@ -30,12 +25,7 @@ import {
 } from "@/lib/plans";
 import { useCurrentPlanSlug } from "@/lib/useCurrentPlan";
 import { getPublicSeoPage } from "@/lib/seo.functions";
-import {
-  buildPageMeta,
-  buildBreadcrumbJsonLd,
-  localizedUrl,
-  safeJsonLdHtml,
-} from "@/lib/seo-meta";
+import { buildPageMeta, buildBreadcrumbJsonLd, localizedUrl, safeJsonLdHtml } from "@/lib/seo-meta";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { StaggerChildren, childVariant } from "@/components/site/animations";
 
@@ -65,8 +55,7 @@ export const Route = createFileRoute("/pricing")({
       path: "/pricing",
       override: loaderData.seoOverride,
       fallbackTitle: "امکانات و قیمت | وب‌یار",
-      fallbackDescription:
-        "پلن مناسب کسب‌وکار خود را از میان پلن‌های وب‌یار انتخاب کنید.",
+      fallbackDescription: "پلن مناسب کسب‌وکار خود را از میان پلن‌های وب‌یار انتخاب کنید.",
     });
   },
   component: PricingPage,
@@ -125,12 +114,7 @@ function defaultPlans(period: "monthly" | "yearly"): DisplayPlan[] {
         { label: "گفتگوی ماهانه", value: "۵۰" },
         { label: "تعداد دامنه", value: "۱" },
       ],
-      features: [
-        "ابزارک چت سایت",
-        "مدیریت مخاطبین (CRM پایه)",
-        "گزارش پایه",
-        "پشتیبانی ایمیلی",
-      ],
+      features: ["ابزارک چت سایت", "مدیریت مخاطبین (CRM پایه)", "گزارش پایه", "پشتیبانی ایمیلی"],
     },
     {
       slug: "professional",
@@ -217,10 +201,7 @@ function mentionsCall(text: string): boolean {
 function mentionsAi(text: string): boolean {
   return AI_KEYWORDS.some((k) => text.includes(k));
 }
-function stripMentions(
-  plans: DisplayPlan[],
-  opts: { call: boolean; ai: boolean },
-): DisplayPlan[] {
+function stripMentions(plans: DisplayPlan[], opts: { call: boolean; ai: boolean }): DisplayPlan[] {
   const keep = (text: string) =>
     (opts.call || !mentionsCall(text)) && (opts.ai || !mentionsAi(text));
   return plans.map((p) => ({
@@ -284,13 +265,8 @@ function mapRemotePlans(
       slug: plan.slug,
       icon: PLAN_ICONS[Math.min(index, PLAN_ICONS.length - 1)] ?? Star,
       name: english && plan.nameEn ? plan.nameEn : plan.name,
-      desc:
-        english && plan.descriptionEn ? plan.descriptionEn : plan.description,
-      price: isFree
-        ? "رایگان"
-        : perMonth
-          ? format(perMonth)
-          : "تماس بگیرید",
+      desc: english && plan.descriptionEn ? plan.descriptionEn : plan.description,
+      price: isFree ? "رایگان" : perMonth ? format(perMonth) : "تماس بگیرید",
       unit:
         isFree || !perMonth
           ? ""
@@ -313,9 +289,24 @@ function mapRemotePlans(
       limits: plan.limits,
       features: plan.features,
       group,
-      sortPrice: isFree ? 0 : monthlyPrice || (yearlyPrice ? yearlyPrice / 12 : Infinity),
+      // مقایسه با پلن فعلی کاربر با قیمت اصلی پلن، نه ارز نمایش صفحه
+      sortPrice: isFree ? 0 : planSortPrice(plan),
     };
   });
+}
+
+/**
+ * چیدمان کارت‌ها به اندازه‌ی تعداد پلن‌های همان فهرست (هر تب ممکن است ۱، ۲ یا ۴ پلن داشته باشد):
+ * ۱ و ۲ کارت وسط‌چین با عرض محدود، نه در ستون‌های اول یک شبکه‌ی سه‌ستونه با خانه‌ی خالی.
+ * کلاس‌ها کامل نوشته شده‌اند تا Tailwind آن‌ها را بسازد.
+ */
+const PLAN_GRID_CLASSES: Record<number, string> = {
+  1: "mx-auto max-w-sm",
+  2: "mx-auto max-w-3xl sm:grid-cols-2",
+  4: "sm:grid-cols-2 lg:grid-cols-4",
+};
+function planGridClass(count: number): string {
+  return `mb-16 grid grid-cols-1 gap-5 ${PLAN_GRID_CLASSES[count] ?? "sm:grid-cols-3"}`;
 }
 
 function filterComparison(
@@ -343,16 +334,10 @@ function toAsciiNumber(input: string): string | null {
   return cleaned || null;
 }
 
-function pricingIntro(
-  callEnabled: boolean,
-  aiEnabled: boolean,
-  english = false,
-): string {
+function pricingIntro(callEnabled: boolean, aiEnabled: boolean, english = false): string {
   if (english)
     return (
-      (callEnabled
-        ? "From live chat and video calls to "
-        : "From live chat to ") +
+      (callEnabled ? "From live chat and video calls to " : "From live chat to ") +
       (aiEnabled
         ? "an AI assistant, CRM, automation and reporting. "
         : "CRM, automation and reporting. ") +
@@ -406,10 +391,12 @@ function PricingPage() {
   const remoteAll = remotePlans
     ? stripMentions(mapRemotePlans(remotePlans.plans, activePeriod, i18n.locale, usd), mentions)
     : [];
-  // نمایش هوش مصنوعی خاموش: تب «انسان + هوش مصنوعی» و پلن‌هایش کاملاً پنهان می‌شوند
-  const remoteVisible = remoteAll.filter((p) => aiEnabled || p.group !== "human_ai");
-  const fromApp = remoteVisible.length > 0;
-  const plans = fromApp ? remoteVisible : stripMentions(getPlans(activePeriod, usd), mentions);
+  // پلن‌های پیش‌فرض سایت فقط وقتی اپ هیچ پلنی نفرستاده؛ نمایش هوش مصنوعی خاموش: تب «انسان +
+  // هوش مصنوعی» و پلن‌هایش کاملاً پنهان می‌شوند (حتی اگر فهرست خالی شود، قیمت ساختگی نشان نمی‌دهیم)
+  const fromApp = remoteAll.length > 0;
+  const plans = fromApp
+    ? remoteAll.filter((p) => aiEnabled || p.group !== "human_ai")
+    : stripMentions(getPlans(activePeriod, usd), mentions);
   // پلن‌های پیش‌فرض سایت تب ندارند؛ تب‌ها فقط وقتی هر دو گروه حداقل یک پلن دارند
   const groups = fromApp ? PRICING_GROUPS.filter((g) => plans.some((p) => p.group === g)) : [];
   const tabbed = groups.length === PRICING_GROUPS.length;
@@ -417,13 +404,18 @@ function PricingPage() {
   const currentPlan = currentSlug
     ? (fromApp ? remoteAll : plans).find((p) => p.slug === currentSlug)
     : undefined;
-  const groupComparison = (group: PricingGroup | undefined): PlansComparison | undefined =>
-    remotePlans ? (group && remotePlans.comparisons?.[group]) || remotePlans.comparison : undefined;
-  const singleComparison = fromApp ? groupComparison(groups[0]) : undefined;
-  const comparison = filterComparison(
-    singleComparison?.rows.length ? singleComparison : staticComparison,
-    mentions,
-  );
+  // جدول هر تب فقط ستون‌های همان تب (داده‌ی قدیمی بدون comparisons از جدول کلی برش می‌خورد)
+  const groupComparison = (group: PricingGroup): PlansComparison =>
+    comparisonForGroup(remotePlans as NonNullable<typeof remotePlans>, group);
+  // بدون تب: یک جدول مثل قبل (جدول همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت)
+  const singleComparison = fromApp && groups[0] ? groupComparison(groups[0]) : undefined;
+  const comparison: PlansComparison =
+    fromApp && !groups[0]
+      ? { plans: [], rows: [] }
+      : filterComparison(
+          singleComparison?.rows.length ? singleComparison : staticComparison,
+          mentions,
+        );
   const pricingUrl = localizedUrl(settings, i18n.locale, "/pricing");
 
   const selectTab = (group: PricingGroup) => {
@@ -432,7 +424,9 @@ function PricingPage() {
     try {
       const url = new URL(window.location.href);
       url.searchParams.set("plans", tabToParam(group));
-      window.history.replaceState(window.history.state, "", url.toString());
+      // History.prototype عمداً: روتر window.history.replaceState را می‌پوشاند و با آن مسیر
+      // (و داده‌هایش) دوباره بارگذاری می‌شد
+      History.prototype.replaceState.call(window.history, window.history.state, "", url.toString());
     } catch {
       // مرورگر قدیمی یا محیط بدون history — فقط تب عوض می‌شود
     }
@@ -492,8 +486,9 @@ function PricingPage() {
     ]),
   ];
 
-  const renderPlans = (list: DisplayPlan[]) => (
-    <StaggerChildren className="mb-16 grid grid-cols-1 gap-5 sm:grid-cols-3">
+  // فهرست تکی بدون تب مثل قبل سه‌ستونه است؛ فقط پنل تب‌ها به اندازه‌ی تعداد کارت‌ها چیده می‌شود
+  const renderPlans = (list: DisplayPlan[], sized = false) => (
+    <StaggerChildren className={planGridClass(sized ? list.length : 3)}>
       {list.map((plan) => {
         const state = planCtaState(plan, currentPlan);
         const isCurrent = state === "current";
@@ -618,48 +613,49 @@ function PricingPage() {
     </StaggerChildren>
   );
 
-  const renderComparison = (table: PlansComparison) => (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3 }}
-    >
-      <h2 className="mb-6 text-center text-xl font-bold text-foreground">
-        {translateText("مقایسه امکانات")}
-      </h2>
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[560px] text-sm">
-          <thead>
-            <tr className="border-b border-border bg-secondary/30">
-              <th className="px-5 py-3 text-start text-xs font-semibold text-foreground">
-                {translateText("امکانات")}
-              </th>
-              {table.plans.map((name) => (
-                <th
-                  key={name}
-                  className="px-5 py-3 text-center text-xs font-semibold text-foreground"
-                >
-                  {translateText(name)}
+  const renderComparison = (table: PlansComparison) =>
+    table.rows.length === 0 || table.plans.length === 0 ? null : (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.3 }}
+      >
+        <h2 className="mb-6 text-center text-xl font-bold text-foreground">
+          {translateText("مقایسه امکانات")}
+        </h2>
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full min-w-[560px] text-sm">
+            <thead>
+              <tr className="border-b border-border bg-secondary/30">
+                <th className="px-5 py-3 text-start text-xs font-semibold text-foreground">
+                  {translateText("امکانات")}
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {table.rows.map((row) => (
-              <tr key={row.label} className="border-b border-border/50 last:border-0">
-                <td className="px-5 py-3 text-muted-foreground">{translateText(row.label)}</td>
-                {row.values.map((value, i) => (
-                  <td key={i} className="px-5 py-3 text-center text-foreground">
-                    <ComparisonCell value={value} />
-                  </td>
+                {table.plans.map((name) => (
+                  <th
+                    key={name}
+                    className="px-5 py-3 text-center text-xs font-semibold text-foreground"
+                  >
+                    {translateText(name)}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </motion.div>
-  );
+            </thead>
+            <tbody>
+              {table.rows.map((row) => (
+                <tr key={row.label} className="border-b border-border/50 last:border-0">
+                  <td className="px-5 py-3 text-muted-foreground">{translateText(row.label)}</td>
+                  {row.values.map((value, i) => (
+                    <td key={i} className="px-5 py-3 text-center text-foreground">
+                      <ComparisonCell value={value} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </motion.div>
+    );
 
   return (
     <SiteLayout settings={settings}>
@@ -762,8 +758,11 @@ function PricingPage() {
                   tabIndex={0}
                   className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
-                  {renderPlans(plans.filter((p) => p.group === group))}
-                  {table?.rows.length ? renderComparison(filterComparison(table, mentions)) : null}
+                  {renderPlans(
+                    plans.filter((p) => p.group === group),
+                    true,
+                  )}
+                  {table.rows.length ? renderComparison(filterComparison(table, mentions)) : null}
                 </div>
               );
             })}

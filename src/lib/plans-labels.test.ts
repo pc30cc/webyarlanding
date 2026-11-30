@@ -10,6 +10,7 @@ import {
   parseDefaultTab,
   parsePricingGroup,
   planCtaState,
+  planSortPrice,
   tabFromParam,
   tabToParam,
 } from "./plans";
@@ -77,5 +78,47 @@ describe("logged-in visitor buttons compare plan prices", () => {
     expect(planCtaState(enterprise, human)).toBe("upgrade");
     expect(planCtaState(human, free)).toBe("upgrade");
     expect(planCtaState(human, ai)).toBe("blocked");
+  });
+});
+
+describe("plan comparison price does not depend on the page currency", () => {
+  const plan = (p: {
+    slug: string;
+    monthly: number | null;
+    yearly?: number | null;
+    usdMonthly?: number | null;
+    usdYearly?: number | null;
+    isFree?: boolean;
+  }) => ({
+    slug: p.slug,
+    sortPrice: planSortPrice({
+      isFree: p.isFree ?? false,
+      monthly: p.monthly,
+      yearly: p.yearly ?? null,
+      usdMonthly: p.usdMonthly,
+      usdYearly: p.usdYearly,
+    }),
+  });
+
+  it("uses the toman price first, then yearly / 12, then USD, and Infinity only with no price", () => {
+    expect(planSortPrice({ isFree: true, monthly: 100, yearly: null })).toBe(0);
+    expect(planSortPrice({ isFree: false, monthly: 990_000, yearly: null, usdMonthly: 20 })).toBe(
+      990_000,
+    );
+    expect(planSortPrice({ isFree: false, monthly: null, yearly: 1_200_000 })).toBe(100_000);
+    expect(planSortPrice({ isFree: false, monthly: null, yearly: null, usdMonthly: 49 })).toBe(49);
+    expect(planSortPrice({ isFree: false, monthly: null, yearly: null, usdYearly: 120 })).toBe(10);
+    expect(planSortPrice({ isFree: false, monthly: null, yearly: null, usdMonthly: null })).toBe(
+      Infinity,
+    );
+  });
+
+  it("on a USD page, a current plan without a USD price still sees pricier plans as upgrades", () => {
+    const current = plan({ slug: "b", monthly: 990_000, usdMonthly: null });
+    const pricier = plan({ slug: "c", monthly: 1_990_000, usdMonthly: 49 });
+    const cheaper = plan({ slug: "a", monthly: 490_000, usdMonthly: 9 });
+    expect(planCtaState(pricier, current)).toBe("upgrade");
+    expect(planCtaState(cheaper, current)).toBe("blocked");
+    expect(planCtaState(current, pricier)).toBe("blocked");
   });
 });
