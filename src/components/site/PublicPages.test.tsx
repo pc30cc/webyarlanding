@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType, ReactNode } from "react";
@@ -14,13 +14,14 @@ import { LEGAL_TR } from "@/lib/legal-tr";
 const state = vi.hoisted(() => ({
   data: {} as Record<string, unknown>,
   pathname: "/",
+  search: {} as Record<string, unknown>,
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (path: string) => (options: unknown) => ({
     options,
     fullPath: path,
     useLoaderData: () => state.data[path.replace(/\/$/, "") || "/"],
-    useSearch: () => ({}),
+    useSearch: () => state.search,
   }),
   getRouteApi: () => ({ useLoaderData: () => state.data["root"] }),
   Link: ({
@@ -429,5 +430,152 @@ describe("pricing with plans from the app API", () => {
       ["0", "USD"],
       ["29", "USD"],
     ]);
+  });
+});
+
+describe("pricing tabs: human support and human + AI", () => {
+  afterEach(() => {
+    state.search = {};
+  });
+  const plan = (slug: string, group: string | undefined, extra: Record<string, unknown> = {}) => ({
+    slug,
+    name: `plan-${slug}`,
+    description: "",
+    isFree: false,
+    monthly: null,
+    yearly: null,
+    usdMonthly: null,
+    usdYearly: null,
+    features: [],
+    limits: [],
+    popular: false,
+    ...(group ? { group } : {}),
+    ...extra,
+  });
+  const comparison = (names: string[]) => ({
+    plans: names,
+    rows: [{ label: "تعداد اپراتور", values: names.map(() => "۱") }],
+  });
+  const remotePlans = {
+    plans: [
+      plan("free", "human", { isFree: true, monthly: 0, yearly: 0, usdMonthly: 0, usdYearly: 0 }),
+      plan("basic", "human", { monthly: 200000, usdMonthly: 10 }),
+      plan("ai-start", "human_ai", { monthly: 300000, usdMonthly: 15, popular: true }),
+      plan("ai-pro", "human_ai", { monthly: 900000, usdMonthly: 45 }),
+    ],
+    comparison: comparison(["plan-free", "plan-basic", "plan-ai-start", "plan-ai-pro"]),
+    comparisons: {
+      human: comparison(["plan-free", "plan-basic"]),
+      human_ai: comparison(["plan-ai-start", "plan-ai-pro"]),
+    },
+  };
+  const pricing = routes.find(([path]) => path === "/pricing")!;
+  const withPlans = (patch: (settings: typeof DEFAULT_SETTINGS) => void = () => {}) => {
+    const settings = structuredClone(DEFAULT_SETTINGS);
+    patch(settings);
+    return { remotePlans, settings };
+  };
+  const selectedTab = (container: HTMLElement) =>
+    container.querySelector('[role="tab"][aria-selected="true"]')?.id;
+  const panel = (container: HTMLElement, group: string) =>
+    container.querySelector<HTMLElement>(`#pricing-panel-${group}`);
+
+  it("server-renders both panels and hides the inactive one", () => {
+    const { container } = renderRoute(pricing, "fa", withPlans());
+    const tabs = container.querySelectorAll('[role="tablist"] [role="tab"]');
+    expect([...tabs].map((t) => t.textContent)).toEqual(["پشتیبانی انسانی", "انسان + هوش مصنوعی"]);
+    // Default setting: human_ai
+    expect(selectedTab(container)).toBe("pricing-tab-human_ai");
+    const human = panel(container, "human");
+    const ai = panel(container, "human_ai");
+    expect(human?.getAttribute("role")).toBe("tabpanel");
+    expect(human?.hasAttribute("hidden")).toBe(true);
+    expect(ai?.hasAttribute("hidden")).toBe(false);
+    expect(ai?.getAttribute("aria-labelledby")).toBe("pricing-tab-human_ai");
+    expect(container.querySelector("#pricing-tab-human")?.getAttribute("aria-controls")).toBe(
+      "pricing-panel-human",
+    );
+    expect(container.querySelector("#pricing-tab-human")?.getAttribute("tabindex")).toBe("-1");
+    // Every plan is in the HTML, each in its own panel, with its own comparison table
+    expect(human?.textContent).toContain("plan-basic");
+    expect(human?.textContent).not.toContain("plan-ai-start");
+    expect(ai?.textContent).toContain("plan-ai-pro");
+    expect(ai?.textContent).not.toContain("plan-free");
+    expect([...(human?.querySelectorAll("th") ?? [])].map((th) => th.textContent)).toEqual([
+      "امکانات",
+      "plan-free",
+      "plan-basic",
+    ]);
+    // The popular badge comes from the plan, not from its position
+    expect(ai?.textContent).toContain("پیشنهادی");
+    expect(human?.textContent).not.toContain("پیشنهادی");
+  });
+
+  it("opens the tab chosen in the admin settings", () => {
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.plans.defaultTab = "human";
+      }),
+    );
+    expect(selectedTab(container)).toBe("pricing-tab-human");
+    expect(panel(container, "human_ai")?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("lets ?plans= override the setting", () => {
+    state.search = { plans: "human" };
+    expect(selectedTab(renderRoute(pricing, "fa", withPlans()).container)).toBe(
+      "pricing-tab-human",
+    );
+    state.search = { plans: "ai" };
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.plans.defaultTab = "human";
+      }),
+    );
+    expect(selectedTab(container)).toBe("pricing-tab-human_ai");
+  });
+
+  it("renders one list without tabs when a group has no plans", () => {
+    const humanOnly = {
+      ...remotePlans,
+      plans: remotePlans.plans.filter((p) => p.group === "human"),
+    };
+    const { container } = renderRoute(pricing, "fa", { remotePlans: humanOnly });
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(container.textContent).toContain("plan-basic");
+    // Plans from an older API carry no group: they all count as human, so no tabs either
+    const legacy = renderRoute(pricing, "fa", {
+      remotePlans: { ...remotePlans, plans: remotePlans.plans.map(({ group: _g, ...p }) => p) },
+    });
+    expect(legacy.container.querySelector('[role="tablist"]')).toBeNull();
+    expect(legacy.container.textContent).toContain("plan-ai-pro");
+  });
+
+  it("hides the human + AI tab and its plans when AI is switched off", () => {
+    const { container } = renderRoute(
+      pricing,
+      "fa",
+      withPlans((s) => {
+        s.aiMarketing.enabled = false;
+      }),
+    );
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.textContent).toContain("plan-basic");
+    expect(container.textContent).not.toContain("plan-ai-start");
+    expect(container.textContent).not.toContain("انسان + هوش مصنوعی");
+  });
+
+  it("translates the tab labels", () => {
+    const labels = (locale: Locale) =>
+      [...renderRoute(pricing, locale, withPlans()).container.querySelectorAll('[role="tab"]')].map(
+        (t) => t.textContent,
+      );
+    expect(labels("en")).toEqual(["Human support", "Human + AI"]);
+    expect(labels("tr")).toEqual(["İnsan desteği", "İnsan + Yapay Zekâ"]);
   });
 });

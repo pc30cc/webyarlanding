@@ -82,3 +82,87 @@ describe("plans synced from the app", () => {
     expect(row?.values).toEqual(["۰", "۱٬۰۲۴", "نامحدود"]);
   });
 });
+
+describe("pricing tabs and the popular badge", () => {
+  const respond = (plans: unknown[]) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ plans }) })),
+    );
+
+  it("reads pricing_group and treats a missing or unknown value as human", async () => {
+    respond([
+      { slug: "a", name: "A", sort_order: 0, pricing_group: "human_ai" },
+      { slug: "b", name: "B", sort_order: 1 },
+      { slug: "c", name: "C", sort_order: 2, pricing_group: "robots" },
+      { slug: "d", name: "D", sort_order: 3, pricing_group: "human" },
+    ]);
+    const result = await loadRemotePlans();
+    expect(result?.plans.map((p) => [p.slug, p.group])).toEqual([
+      ["a", "human_ai"],
+      ["b", "human"],
+      ["c", "human"],
+      ["d", "human"],
+    ]);
+  });
+
+  it("uses is_popular exactly when the API sends it, even on several plans", async () => {
+    respond([
+      { slug: "h1", name: "H1", sort_order: 0, is_popular: true },
+      { slug: "h2", name: "H2", sort_order: 1, is_popular: false },
+      { slug: "h3", name: "H3", sort_order: 2 },
+      { slug: "a1", name: "A1", sort_order: 3, pricing_group: "human_ai", is_popular: true },
+    ]);
+    const result = await loadRemotePlans();
+    expect(result?.plans.filter((p) => p.popular).map((p) => p.slug)).toEqual(["h1", "a1"]);
+  });
+
+  it("marks no plan popular when every is_popular is false", async () => {
+    respond(
+      [0, 1, 2].map((i) => ({ slug: `p${i}`, name: `P${i}`, sort_order: i, is_popular: false })),
+    );
+    const result = await loadRemotePlans();
+    expect(result?.plans.some((p) => p.popular)).toBe(false);
+  });
+
+  it("falls back to the middle plan of each group with three or more plans on older APIs", async () => {
+    respond([
+      { slug: "h1", name: "H1", sort_order: 0 },
+      { slug: "a1", name: "A1", sort_order: 1, pricing_group: "human_ai" },
+      { slug: "h2", name: "H2", sort_order: 2 },
+      { slug: "a2", name: "A2", sort_order: 3, pricing_group: "human_ai" },
+      { slug: "h3", name: "H3", sort_order: 4 },
+    ]);
+    const result = await loadRemotePlans();
+    // human has 3 plans → its second one; human_ai has only 2 → none
+    expect(result?.plans.filter((p) => p.popular).map((p) => p.slug)).toEqual(["h2"]);
+  });
+
+  it("builds a comparison table for each tab", async () => {
+    respond([
+      { slug: "h1", name: "H1", sort_order: 0, limits: { max_agents: 1 } },
+      {
+        slug: "a1",
+        name: "A1",
+        sort_order: 1,
+        pricing_group: "human_ai",
+        limits: { max_agents: 5 },
+      },
+      { slug: "h2", name: "H2", sort_order: 2, limits: { max_agents: 3 } },
+    ]);
+    const result = await loadRemotePlans();
+    expect(result?.comparison.plans).toEqual(["H1", "A1", "H2"]);
+    expect(result?.comparisons?.human.plans).toEqual(["H1", "H2"]);
+    expect(result?.comparisons?.human.rows[0]?.values).toEqual(["۱", "۳"]);
+    expect(result?.comparisons?.human_ai.plans).toEqual(["A1"]);
+    expect(result?.comparisons?.human_ai.rows[0]?.values).toEqual(["۵"]);
+  });
+
+  it("still returns null when the API fails", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+    );
+    expect(await loadRemotePlans()).toBeNull();
+  });
+});
