@@ -340,6 +340,11 @@
   "تماس بگیرید": "Contact us",
   "تماس با فروش": "Contact sales",
   "همه امکانات پلن حرفه‌ای": "Everything in Pro",
+  "همه امکانات پلن استارتاپ": "Everything in Startup",
+  "همه امکانات پلن تجاری": "Everything in Business",
+  "استارتاپ + هوش مصنوعی": "Startup + AI",
+  "حرفه‌ای + هوش مصنوعی": "Pro + AI",
+  "تجاری + هوش مصنوعی": "Business + AI",
   "چند دامنه هم‌زمان": "Multiple domains",
   "مرکز تماس و صف تماس": "Call center and call queue",
   "API و Webhook کامل": "Full API and webhooks",
@@ -593,7 +598,7 @@
   "نگهداری داده (روز)": "Data retention (days)",
   "دقیقه تماس ماهانه": "Monthly call minutes",
   "تماس هم‌زمان": "Concurrent calls",
-  "اعتبار هوش مصنوعی ماهانه": "Monthly AI credits",
+  "اعتبار هوش مصنوعی ماهانه": "Monthly AI credit",
   "چت زنده و تماس ویدیویی، فقط با یک خط کد": "Live chat and video calls with one line of code",
   "وب‌یار ابزارک چتی است که روی سایت شما می‌نشیند و امکان گفتگوی زنده و تماس تصویری مستقیم با بازدیدکننده‌ها را فراهم می‌کند. نصب در کمتر از ۵ دقیقه، بدون نیاز به برنامه‌نویس.": "Webyar adds a chat widget to your website for live chat and direct video calls with visitors. Install in under 5 minutes, without a developer.",
   "چت آنلاین, چت زنده, تماس ویدیویی, پشتیبانی آنلاین, ابزارک چت, ویجت چت سایت, نرم‌افزار پشتیبانی مشتری": "online chat, live chat, video calls, online support, chat widget, website chat widget, customer support software",
@@ -777,5 +782,6 @@
   "در ماه": "/ month",
   "در ماه، پرداخت سالانه": "/ month, billed annually",
   "مجموع سالانه {0}": "Annual total: {0}",
-  "زبان": "Language"
+  "زبان": "Language",
+  "{0} (حدود {1} گفتگو)": "{0} (about {1} conversations)"
 }

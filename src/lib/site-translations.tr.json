@@ -340,6 +340,11 @@
   "تماس بگیرید": "Bize ulaşın",
   "تماس با فروش": "Satış ekibiyle görüşün",
   "همه امکانات پلن حرفه‌ای": "Profesyonel planın tüm özellikleri",
+  "همه امکانات پلن استارتاپ": "Girişim planının tüm özellikleri",
+  "همه امکانات پلن تجاری": "İşletme planının tüm özellikleri",
+  "استارتاپ + هوش مصنوعی": "Girişim + Yapay Zekâ",
+  "حرفه‌ای + هوش مصنوعی": "Profesyonel + Yapay Zekâ",
+  "تجاری + هوش مصنوعی": "İşletme + Yapay Zekâ",
   "چند دامنه هم‌زمان": "Aynı anda birden fazla alan adı",
   "مرکز تماس و صف تماس": "Çağrı merkezi ve arama kuyruğu",
   "API و Webhook کامل": "Eksiksiz API ve Webhook",
@@ -781,5 +786,6 @@
   "از چت زنده و تماس تصویری تا دستیار هوش مصنوعی، CRM، اتوماسیون و گزارش‌گیری. پلن مناسب کسب‌وکار خود را از میان امکانات کامل وب‌یار انتخاب کنید.": "Canlı sohbet ve görüntülü görüşmeden yapay zekâ asistanına, CRM'e, otomasyona ve raporlamaya kadar. Webyar'ın eksiksiz özellikleri arasından işletmenize uygun planı seçin.",
   "از چت زنده و تماس تصویری تا CRM، اتوماسیون و گزارش‌گیری. پلن مناسب کسب‌وکار خود را از میان امکانات کامل وب‌یار انتخاب کنید.": "Canlı sohbet ve görüntülü görüşmeden CRM'e, otomasyona ve raporlamaya kadar. Webyar'ın eksiksiz özellikleri arasından işletmenize uygun planı seçin.",
   "از چت زنده تا دستیار هوش مصنوعی، CRM، اتوماسیون و گزارش‌گیری. پلن مناسب کسب‌وکار خود را از میان امکانات کامل وب‌یار انتخاب کنید.": "Canlı sohbetten yapay zekâ asistanına, CRM'e, otomasyona ve raporlamaya kadar. Webyar'ın eksiksiz özellikleri arasından işletmenize uygun planı seçin.",
-  "از چت زنده تا CRM، اتوماسیون و گزارش‌گیری. پلن مناسب کسب‌وکار خود را از میان امکانات کامل وب‌یار انتخاب کنید.": "Canlı sohbetten CRM'e, otomasyona ve raporlamaya kadar. Webyar'ın eksiksiz özellikleri arasından işletmenize uygun planı seçin."
+  "از چت زنده تا CRM، اتوماسیون و گزارش‌گیری. پلن مناسب کسب‌وکار خود را از میان امکانات کامل وب‌یار انتخاب کنید.": "Canlı sohbetten CRM'e, otomasyona ve raporlamaya kadar. Webyar'ın eksiksiz özellikleri arasından işletmenize uygun planı seçin.",
+  "{0} (حدود {1} گفتگو)": "{0} (yaklaşık {1} sohbet)"
 }

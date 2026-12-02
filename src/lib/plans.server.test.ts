@@ -206,13 +206,78 @@ describe("signup trial days and unlimited operators", () => {
     }
   });
 
-  it("marks plans whose operator limit is unlimited", async () => {
+  it("carries the operator limit: a number, null for unlimited, undefined when not sent", async () => {
     respond({ plans });
     const result = await loadRemotePlans();
-    expect(result?.plans.map((p) => [p.slug, p.unlimitedOperators])).toEqual([
-      ["s", false],
-      ["b", true],
-      ["n", false],
+    expect(result?.plans.map((p) => [p.slug, p.maxOperators])).toEqual([
+      ["s", 3],
+      ["b", null],
+      ["n", undefined],
     ]);
+    respond({
+      plans: [
+        { slug: "str", sort_order: 0, limits: { max_agents: "10" } },
+        { slug: "neg", sort_order: 1, limits: { max_agents: "-1" } },
+        { slug: "nul", sort_order: 2, limits: { max_agents: null } },
+        { slug: "bad", sort_order: 3, limits: { max_agents: "many" } },
+        { slug: "empty", sort_order: 4, limits: { max_agents: "" } },
+      ],
+    });
+    expect((await loadRemotePlans())?.plans.map((p) => p.maxOperators)).toEqual([
+      10,
+      null,
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+});
+
+describe("monthly AI credit", () => {
+  const respond = (plans: unknown[]) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => ({ plans }) })),
+    );
+
+  it("reads ai_credit into toman, dollars and conversations", async () => {
+    respond([
+      {
+        slug: "startup-ai",
+        name: "Startup AI",
+        sort_order: 0,
+        pricing_group: "human_ai",
+        ai_credit: { irr: 1_500_000, usd: 2.004, conversations: 300 },
+        limits: { max_agents: 2, ai_credits_per_month: 1_500_000 },
+      },
+      {
+        slug: "no-rate",
+        name: "No rate",
+        sort_order: 1,
+        pricing_group: "human_ai",
+        ai_credit: { irr: 4_500_000, usd: null, conversations: 900 },
+      },
+      { slug: "human", name: "Human", sort_order: 2, ai_credit: null },
+      { slug: "old-api", name: "Old API", sort_order: 3 },
+      {
+        slug: "zero",
+        name: "Zero",
+        sort_order: 4,
+        ai_credit: { irr: 0, usd: 0, conversations: 0 },
+      },
+    ]);
+    const result = await loadRemotePlans();
+    expect(result?.plans.map((p) => [p.slug, p.aiCredit])).toEqual([
+      ["startup-ai", { toman: 150_000, usd: 2, conversations: 300 }],
+      ["no-rate", { toman: 450_000, usd: null, conversations: 900 }],
+      ["human", null],
+      ["old-api", null],
+      ["zero", null],
+    ]);
+    // The legacy limit stays hidden: the page builds the row from ai_credit, in its own currency
+    expect(result?.plans[0]?.limits.map((l) => l.label)).toEqual(["تعداد اپراتور"]);
+    expect(
+      result?.comparisons?.human_ai.rows.some((r) => r.label === "اعتبار هوش مصنوعی ماهانه"),
+    ).toBe(false);
   });
 });
