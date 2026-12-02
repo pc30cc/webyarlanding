@@ -24,6 +24,8 @@ export interface PublicPlan {
   popular: boolean;
   /** تب صفحه قیمت‌گذاری (pricing_group در اپلیکیشن)؛ مقدار ناشناخته یا غایب یعنی human */
   group: PricingGroup;
+  /** تعداد اپراتور نامحدود (max_agents منفی در اپلیکیشن) */
+  unlimitedOperators?: boolean | undefined;
 }
 
 /** دو تب صفحه قیمت‌گذاری: «پشتیبانی انسانی» و «انسان + هوش مصنوعی» */
@@ -63,25 +65,63 @@ export function tabToParam(group: PricingGroup): PlansTabParam {
   return group === "human_ai" ? "ai" : "human";
 }
 
+interface PlanPrices {
+  isFree: boolean;
+  monthly: number | null;
+  yearly: number | null;
+  usdMonthly?: number | null | undefined;
+  usdYearly?: number | null | undefined;
+}
+
+/** قیمت ماهانه‌ی پلن در یک ارز (ماهانه، وگرنه سالانه ÷ ۱۲)؛ undefined یعنی در آن ارز قیمتی ندارد */
+function monthlyPriceIn(plan: PlanPrices, currency: "IRR" | "USD"): number | undefined {
+  const [monthly, yearly] =
+    currency === "USD" ? [plan.usdMonthly, plan.usdYearly] : [plan.monthly, plan.yearly];
+  return monthly && monthly > 0 ? monthly : yearly && yearly > 0 ? yearly / 12 : undefined;
+}
+
 /**
  * قیمت ماهانه‌ی مقایسه پلن‌ها (sortPrice) مستقل از ارز نمایش صفحه: اول قیمت تومانی (ماهانه، بعد
  * سالانه ÷ ۱۲) که قیمت اصلی پلن در اپلیکیشن است و فقط اگر پلن قیمت تومانی ندارد قیمت دلاری.
  * رایگان ۰ و پلن بدون قیمت در هیچ ارزی (تماس بگیرید) بی‌نهایت. این‌طور دکمه‌ی کاربر واردشده در
  * صفحه دلاری (en/tr یا بازدیدکننده خارجی) همان نتیجه‌ی صفحه تومانی را دارد.
  */
-export function planSortPrice(plan: {
-  isFree: boolean;
-  monthly: number | null;
-  yearly: number | null;
-  usdMonthly?: number | null | undefined;
-  usdYearly?: number | null | undefined;
-}): number {
+export function planSortPrice(plan: PlanPrices): number {
   if (plan.isFree) return 0;
-  const perMonth = (monthly?: number | null, yearly?: number | null) =>
-    monthly && monthly > 0 ? monthly : yearly && yearly > 0 ? yearly / 12 : undefined;
-  return (
-    perMonth(plan.monthly, plan.yearly) ?? perMonth(plan.usdMonthly, plan.usdYearly) ?? Infinity
-  );
+  return monthlyPriceIn(plan, "IRR") ?? monthlyPriceIn(plan, "USD") ?? Infinity;
+}
+
+/**
+ * قیمت ماهانه‌ی پلن به ارزی که صفحه نشان می‌دهد (تومان یا دلار)، برای مقایسه‌ی پلن‌های دو تب
+ * همان‌طور که بازدیدکننده می‌بیند: رایگان ۰ و پلن بدون قیمت در آن ارز (تماس بگیرید) بی‌نهایت.
+ */
+export function planShownMonthlyPrice(plan: PlanPrices, currency: "IRR" | "USD"): number {
+  if (plan.isFree) return 0;
+  return monthlyPriceIn(plan, currency) ?? Infinity;
+}
+
+/**
+ * گران‌ترین پلن تب «انسان + هوش مصنوعی» که از همه‌ی پلن‌های تب «پشتیبانی انسانی» گران‌تر است
+ * (فقط با قیمت و تب، نه نام یا slug)؛ اگر چنین پلنی نیست undefined. در قیمت برابر پلن بعدی
+ * فهرست (ترتیب اپلیکیشن) انتخاب می‌شود. فقط پلن‌هایی که در ارز صفحه قیمت دارند مقایسه می‌شوند:
+ * پلن بی‌قیمت در آن ارز («تماس بگیرید»، comparePrice بی‌نهایت) در هیچ‌کدام از دو تب حساب
+ * نمی‌شود؛ نه در تب انسانی راهنما را پنهان می‌کند و نه در تب دیگر «بزرگ‌تر» نامیده می‌شود.
+ * تب انسانی بدون هیچ پلن قیمت‌دار هم راهنما ندارد.
+ */
+export function biggerPlanInOtherTab<
+  T extends { group?: PricingGroup | undefined; comparePrice: number },
+>(plans: readonly T[]): T | undefined {
+  const priced = plans.filter((p) => Number.isFinite(p.comparePrice));
+  const human = priced.filter((p) => p.group === "human");
+  const other = priced.filter((p) => p.group === "human_ai");
+  if (human.length === 0 || other.length === 0) return undefined;
+  const humanMax = Math.max(...human.map((p) => p.comparePrice));
+  let best: T | undefined;
+  for (const plan of other) {
+    if (plan.comparePrice > humanMax && (!best || plan.comparePrice >= best.comparePrice))
+      best = plan;
+  }
+  return best;
 }
 
 export type PlanCtaState = "default" | "current" | "upgrade" | "blocked";
@@ -113,6 +153,18 @@ export interface RemotePlans {
   plans: PublicPlan[];
   comparison: PlansComparison;
   comparisons?: Record<PricingGroup, PlansComparison> | undefined;
+  /**
+   * روزهای آزمایش رایگانی که ثبت‌نام تازه در اپلیکیشن می‌گیرد (signup_trial_days در GET
+   * /api/plans)؛ null یعنی ثبت‌نام آزمایشی ندارد و بنر آزمایش رایگان نشان داده نمی‌شود.
+   */
+  signupTrialDays?: number | null | undefined;
+}
+
+/** signup_trial_days پاسخ API: فقط عدد متناهی و مثبت (روز کامل)، وگرنه null */
+export function parseSignupTrialDays(value: unknown): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const days = Math.floor(value);
+  return days > 0 ? days : null;
 }
 
 /**

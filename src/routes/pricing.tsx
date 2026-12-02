@@ -4,17 +4,30 @@ import { LOCALE_INFO, type Locale } from "@/lib/locales";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Zap, Star, Crown, Rocket, ChevronLeft } from "lucide-react";
+import {
+  Check,
+  CheckCircle2,
+  Zap,
+  Star,
+  Crown,
+  Rocket,
+  ChevronLeft,
+  Sparkles,
+  Users,
+} from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
 import {
   PRICING_GROUPS,
   PRICING_GROUP_LABELS_FA,
+  biggerPlanInOtherTab,
   comparisonForGroup,
   parseDefaultTab,
   parsePricingGroup,
+  parseSignupTrialDays,
   planCtaState,
+  planShownMonthlyPrice,
   planSortPrice,
   tabFromParam,
   tabToParam,
@@ -88,6 +101,13 @@ interface DisplayPlan {
    * اعلام‌نشده (تماس بگیرید) بی‌نهایت.
    */
   sortPrice: number;
+  /**
+   * قیمت ماهانه به ارزی که صفحه نشان می‌دهد، برای راهنمای «تیم بزرگ‌تر» بین دو تب: رایگان ۰ و
+   * بدون قیمت در آن ارز (تماس بگیرید) بی‌نهایت.
+   */
+  comparePrice: number;
+  /** تعداد اپراتور نامحدود */
+  unlimitedOperators?: boolean | undefined;
 }
 
 const PLAN_ICONS = [Zap, Star, Crown];
@@ -207,6 +227,8 @@ function mapRemotePlans(
       group,
       // مقایسه با پلن فعلی کاربر با قیمت اصلی پلن، نه ارز نمایش صفحه
       sortPrice: isFree ? 0 : planSortPrice(plan),
+      comparePrice: planShownMonthlyPrice(plan, usd ? "USD" : "IRR"),
+      unlimitedOperators: plan.unlimitedOperators === true,
     };
   });
 }
@@ -352,6 +374,11 @@ function PricingPage() {
           mentions,
         );
   const pricingUrl = localizedUrl(settings, i18n.locale, "/pricing");
+  // بنر آزمایش رایگان فقط وقتی اپلیکیشن برای ثبت‌نام تازه روز آزمایش گزارش می‌کند (هرگز عدد ثابت)
+  const trialDays = plans.length > 0 ? parseSignupTrialDays(remotePlans?.signupTrialDays) : null;
+  // راهنمای «تیم بزرگ‌تر» در تب انسانی: گران‌ترین پلن تب دیگر که از همه پلن‌های این تب گران‌تر است
+  const biggerPlan = tabbed ? biggerPlanInOtherTab(plans) : undefined;
+  const tablistRef = useRef<HTMLDivElement | null>(null);
 
   const selectTab = (group: PricingGroup) => {
     setTab(group);
@@ -365,6 +392,24 @@ function PricingPage() {
     } catch {
       // مرورگر قدیمی یا محیط بدون history — فقط تب عوض می‌شود
     }
+  };
+
+  // دکمه «دیدن پلن»: دقیقاً مثل کلیک روی تب «انسان + هوش مصنوعی» (همان state و ?plans=ai)، سپس
+  // فوکوس روی همان تب و اسکرول تا تب‌ها و پلن‌های آن دیده شوند؛ بدون بارگذاری دوباره صفحه
+  const showAiTab = () => {
+    selectTab("human_ai");
+    tabRefs.current[groups.indexOf("human_ai")]?.focus({ preventScroll: true });
+    let reduceMotion = false;
+    try {
+      reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    } catch {
+      // بدون matchMedia اسکرول بی‌انیمیشن
+      reduceMotion = true;
+    }
+    tablistRef.current?.scrollIntoView?.({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "start",
+    });
   };
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -548,6 +593,61 @@ function PricingPage() {
     </StaggerChildren>
   );
 
+  const signupHref = localizeHref(settings.auth.signupUrl || "/contact");
+
+  const renderTrialBanner = () =>
+    trialDays ? (
+      <section
+        aria-labelledby="pricing-trial-title"
+        className="mx-auto mb-10 flex max-w-4xl flex-col items-center gap-4 rounded-2xl border border-primary bg-card p-5 text-center shadow-card ring-2 ring-primary/10 sm:flex-row sm:p-6 sm:text-start"
+      >
+        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand">
+          <Sparkles className="h-5 w-5 text-primary-foreground" aria-hidden="true" />
+        </div>
+        <div className="min-w-0 grow">
+          <h2
+            id="pricing-trial-title"
+            className="text-base font-extrabold text-foreground sm:text-lg"
+          >
+            {translateText(`${faNumber.format(trialDays)} روز آزمایش رایگان با همهٔ امکانات`)}
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+            {translateText("بلافاصله بعد از ثبت‌نام، بدون پرداخت")}
+          </p>
+        </div>
+        <a
+          href={signupHref}
+          className="flex w-full shrink-0 items-center justify-center gap-1 rounded-xl bg-brand px-5 py-2.5 text-sm font-bold text-primary-foreground sm:w-auto"
+        >
+          {translateText("شروع آزمایش رایگان")}
+          <ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
+        </a>
+      </section>
+    ) : null;
+
+  const renderBiggerTeam = () =>
+    biggerPlan ? (
+      <div className="mx-auto -mt-8 mb-16 flex max-w-3xl flex-col items-center gap-3 rounded-2xl border border-border bg-secondary/30 p-4 text-center sm:flex-row sm:text-start">
+        <Users className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+        <p className="min-w-0 grow text-sm text-foreground">
+          {translateText(
+            biggerPlan.unlimitedOperators
+              ? `تیم بزرگ‌تری دارید؟ پلن «${biggerPlan.name}» با اپراتور نامحدود در تب «${PRICING_GROUP_LABELS_FA.human_ai}» است.`
+              : `تیم بزرگ‌تری دارید؟ پلن «${biggerPlan.name}» در تب «${PRICING_GROUP_LABELS_FA.human_ai}» است.`,
+          )}
+        </p>
+        <button
+          type="button"
+          onClick={showAiTab}
+          aria-controls="pricing-panel-human_ai"
+          className="flex shrink-0 items-center justify-center gap-1 rounded-xl border border-border bg-card px-4 py-2 text-sm font-bold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {translateText("دیدن پلن")}
+          <ChevronLeft className="h-3.5 w-3.5 ltr:rotate-180" aria-hidden="true" />
+        </button>
+      </div>
+    ) : null;
+
   const renderComparison = (table: PlansComparison) =>
     table.rows.length === 0 || table.plans.length === 0 ? null : (
       <motion.div
@@ -646,7 +746,7 @@ function PricingPage() {
 
         {tabbed ? (
           <>
-            <div className="mb-14 flex justify-center">
+            <div ref={tablistRef} className="mb-14 flex scroll-mt-28 justify-center">
               <div
                 role="tablist"
                 aria-label={translateText("نوع پلن‌ها")}
@@ -693,7 +793,9 @@ function PricingPage() {
                   tabIndex={0}
                   className="rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
+                  {group === "human_ai" && renderTrialBanner()}
                   {renderPlans(plans.filter((p) => p.group === group))}
+                  {group === "human" && renderBiggerTeam()}
                   {table.rows.length ? renderComparison(filterComparison(table, mentions)) : null}
                 </div>
               );
@@ -701,6 +803,7 @@ function PricingPage() {
           </>
         ) : (
           <>
+            {renderTrialBanner()}
             {renderPlans(plans)}
             {renderComparison(comparison)}
           </>
