@@ -1000,6 +1000,152 @@ describe("pricing tabs: human support and human + AI", () => {
     });
   });
 
+  describe("monthly AI credit in the limits", () => {
+    const AI_LABEL = "اعتبار هوش مصنوعی ماهانه";
+    const withCredit = () => ({
+      ...remotePlans,
+      plans: remotePlans.plans.map((p) =>
+        p.slug === "ai-start"
+          ? {
+              ...p,
+              limits: [
+                { label: "تعداد اپراتور", value: "۲" },
+                { label: "تعداد مخاطب", value: "۱٬۰۰۰" },
+                { label: "تعداد دامنه", value: "۱" },
+              ],
+              aiCredit: { toman: 150_000, usd: 2, conversations: 300 },
+            }
+          : p.slug === "ai-pro"
+            ? { ...p, aiCredit: { toman: 500_000, usd: null, conversations: 1000 } }
+            : { ...p, aiCredit: null },
+      ),
+    });
+    const card = (container: HTMLElement, name: string) =>
+      [...container.querySelectorAll("h3")]
+        .find((h) => h.textContent === name)
+        ?.closest<HTMLElement>(".relative") ?? null;
+    // The card's limits list: [label, value] in order
+    const limits = (container: HTMLElement, name: string) =>
+      [...(card(container, name)?.querySelectorAll("li") ?? [])]
+        .map((li) => [...li.querySelectorAll("span")].map((span) => span.textContent))
+        .filter((spans) => spans.length === 2);
+    const aiRow = (container: HTMLElement, group: string) =>
+      [...(panel(container, group)?.querySelectorAll("tbody tr") ?? [])]
+        .map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent))
+        .find(([label]) => /AI|هوش مصنوعی|Yapay|الذكاء/.test(label ?? ""));
+
+    it("shows toman and about N conversations with Persian digits, after the operators", () => {
+      const { container } = renderRoute(pricing, "fa", { remotePlans: withCredit() });
+      expect(limits(container, "plan-ai-start").slice(0, 3)).toEqual([
+        ["تعداد اپراتور", "۲"],
+        [AI_LABEL, "۱۵۰٬۰۰۰ تومان (حدود ۳۰۰ گفتگو)"],
+        ["تعداد مخاطب", "۱٬۰۰۰"],
+      ]);
+      expect(limits(container, "plan-ai-pro")).toEqual([
+        [AI_LABEL, "۵۰۰٬۰۰۰ تومان (حدود ۱٬۰۰۰ گفتگو)"],
+      ]);
+      // A plan without AI credit has no row
+      expect(panel(container, "human")?.textContent).not.toContain(AI_LABEL);
+      expect(card(container, "plan-basic")?.textContent).not.toContain("گفتگو)");
+    });
+
+    it("shows dollars in other languages and no row when the dollar amount is missing", () => {
+      const en = renderRoute(pricing, "en", { remotePlans: withCredit() }).container;
+      expect(limits(en, "plan-ai-start")[1]).toEqual([
+        "Monthly AI credit",
+        "$2 (about 300 conversations)",
+      ]);
+      // usd null on a dollar page: the row is left out, never a toman amount
+      expect(limits(en, "plan-ai-pro")).toEqual([]);
+      expect(en.textContent).not.toContain("Toman");
+      expect(en.textContent).not.toContain("500,000");
+      const tr = renderRoute(pricing, "tr", { remotePlans: withCredit() }).container;
+      expect(limits(tr, "plan-ai-start")[1]).toEqual([
+        "Aylık yapay zekâ kredisi",
+        "$2 (yaklaşık 300 sohbet)",
+      ]);
+      const ar = renderRoute(pricing, "ar", { remotePlans: withCredit() }).container;
+      expect(limits(ar, "plan-ai-start")[1]).toEqual([
+        "رصيد الذكاء الاصطناعي الشهري",
+        "$2 (نحو 300 محادثة)",
+      ]);
+    });
+
+    it("rounds dollars to a whole dollar from $1 up and to cents below $1", () => {
+      const priced = (startUsd: number, proUsd: number) => ({
+        ...withCredit(),
+        plans: withCredit().plans.map((p) =>
+          p.slug === "ai-start"
+            ? { ...p, aiCredit: { toman: 1_100_000, usd: startUsd, conversations: 2200 } }
+            : p.slug === "ai-pro"
+              ? { ...p, aiCredit: { toman: 40_000, usd: proUsd, conversations: 80 } }
+              : p,
+        ),
+      });
+      const en = renderRoute(pricing, "en", { remotePlans: priced(14.67, 0.5) }).container;
+      expect(limits(en, "plan-ai-start")[1]).toEqual([
+        "Monthly AI credit",
+        "$15 (about 2,200 conversations)",
+      ]);
+      expect(limits(en, "plan-ai-pro")).toEqual([
+        ["Monthly AI credit", "$0.50 (about 80 conversations)"],
+      ]);
+      expect(en.textContent).not.toContain("$14.67");
+      expect(aiRow(en, "human_ai")).toEqual([
+        "Monthly AI credit",
+        "$15 (about 2,200 conversations)",
+        "$0.50 (about 80 conversations)",
+      ]);
+      // Exactly $1 stays whole; just under $1 keeps its cents
+      const edge = renderRoute(pricing, "en", { remotePlans: priced(1, 0.99) }).container;
+      expect(limits(edge, "plan-ai-start")[1]?.[1]).toBe("$1 (about 2,200 conversations)");
+      expect(limits(edge, "plan-ai-pro")[0]?.[1]).toBe("$0.99 (about 80 conversations)");
+    });
+
+    it("shows dollars with Latin digits on the Persian page for a foreign visitor", () => {
+      const fa = renderRoute(pricing, "fa", {
+        remotePlans: withCredit(),
+        visitorUsd: true,
+      }).container;
+      expect(limits(fa, "plan-ai-start")[1]).toEqual([AI_LABEL, "$2 (حدود ۳۰۰ گفتگو)"]);
+      // ai-pro has no dollar amount: no row, and no toman amount anywhere in the card
+      expect(limits(fa, "plan-ai-pro")).toEqual([]);
+      expect(card(fa, "plan-ai-start")?.textContent).not.toContain("۱۵۰٬۰۰۰");
+      expect(card(fa, "plan-ai-pro")?.textContent).not.toContain("۵۰۰٬۰۰۰");
+    });
+
+    it("adds the row to the Human + AI comparison table only", () => {
+      const fa = renderRoute(pricing, "fa", { remotePlans: withCredit() }).container;
+      expect(aiRow(fa, "human_ai")).toEqual([
+        AI_LABEL,
+        "۱۵۰٬۰۰۰ تومان (حدود ۳۰۰ گفتگو)",
+        "۵۰۰٬۰۰۰ تومان (حدود ۱٬۰۰۰ گفتگو)",
+      ]);
+      expect(aiRow(fa, "human")).toBeUndefined();
+      const en = renderRoute(pricing, "en", { remotePlans: withCredit() }).container;
+      expect(aiRow(en, "human_ai")).toEqual([
+        "Monthly AI credit",
+        "$2 (about 300 conversations)",
+        "—",
+      ]);
+    });
+
+    it("leaves the comparison without the row when no plan has a credit in the page currency", () => {
+      const noUsd = {
+        ...withCredit(),
+        plans: withCredit().plans.map((p) =>
+          p.aiCredit ? { ...p, aiCredit: { ...p.aiCredit, usd: null } } : p,
+        ),
+      };
+      const en = renderRoute(pricing, "en", { remotePlans: noUsd }).container;
+      expect(aiRow(en, "human_ai")).toBeUndefined();
+      expect(en.textContent).not.toContain("Monthly AI credit");
+      // Without any credit the Persian page has no row either
+      const fa = renderRoute(pricing, "fa", withPlans()).container;
+      expect(fa.textContent).not.toContain(AI_LABEL);
+    });
+  });
+
   it("translates the tab labels", () => {
     const labels = (locale: Locale) =>
       [...renderRoute(pricing, locale, withPlans()).container.querySelectorAll('[role="tab"]')].map(

@@ -19,6 +19,8 @@ import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
 import {
+  AI_CREDIT_LABEL_FA,
+  LIMIT_LABELS_FA,
   PRICING_GROUPS,
   PRICING_GROUP_LABELS_FA,
   biggerPlanInOtherTab,
@@ -31,6 +33,7 @@ import {
   planSortPrice,
   tabFromParam,
   tabToParam,
+  type PlanAiCredit,
   type PlansComparison,
   type PlansTabParam,
   type PricingGroup,
@@ -156,6 +159,70 @@ function formatUsd(amount: number, locale: Locale): string {
 }
 
 /**
+ * مقدار ردیف «اعتبار هوش مصنوعی ماهانه» به ارز صفحه: «۱۵۰٬۰۰۰ تومان (حدود ۳۰۰ گفتگو)» یا
+ * «$2 (حدود ۹۰۰ گفتگو)» که مترجم برای زبان‌های دیگر برمی‌گرداند. دلار از ۱ به بالا به دلار کامل و
+ * کمتر از آن با دو رقم اعشار گرد می‌شود. پلن بدون اعتبار، یا صفحه دلاری بدون مبلغ دلاری
+ * (اپلیکیشن نرخ را نخواند): undefined یعنی ردیفی نیست.
+ */
+function aiCreditValue(
+  credit: PlanAiCredit | null | undefined,
+  usd: boolean,
+  locale: Locale,
+): string | undefined {
+  if (!credit) return undefined;
+  let amount: string;
+  if (usd) {
+    if (credit.usd === null || !(credit.usd > 0)) return undefined;
+    const dollars = credit.usd >= 1 ? Math.round(credit.usd) : Math.round(credit.usd * 100) / 100;
+    // مثل قیمت کارت‌ها: صفحه فارسی (بازدیدکننده خارجی) با ارقام لاتین
+    amount = formatUsd(dollars, LOCALE_INFO[locale].currency === "USD" ? locale : "en");
+  } else {
+    if (!(credit.toman > 0)) return undefined;
+    amount = `${faNumber.format(credit.toman)} تومان`;
+  }
+  return credit.conversations && credit.conversations > 0
+    ? `${amount} (حدود ${faNumber.format(credit.conversations)} گفتگو)`
+    : amount;
+}
+
+/**
+ * ردیف اعتبار هوش مصنوعی بعد از ردیف «تعداد اپراتور» (تا در سه ردیف اول کارت دیده شود)، وگرنه
+ * پیش از اولین ردیف امکانات (ردیف بله/خیر) یا در انتها.
+ */
+function insertAiCreditRow<T extends { label: string; values?: (string | boolean)[] }>(
+  rows: T[],
+  row: T,
+): T[] {
+  const operators = rows.findIndex((r) => r.label === LIMIT_LABELS_FA["max_agents"]);
+  const firstFeature = rows.findIndex((r) => r.values?.some((v) => typeof v === "boolean"));
+  const at = operators >= 0 ? operators + 1 : firstFeature >= 0 ? firstFeature : rows.length;
+  return [...rows.slice(0, at), row, ...rows.slice(at)];
+}
+
+/**
+ * ردیف «اعتبار هوش مصنوعی ماهانه» در جدول مقایسه یک تب، اگر حداقل یکی از پلن‌هایش (به ترتیب
+ * ستون‌ها) در ارز صفحه اعتبار دارد؛ پلن بدون اعتبار «—».
+ */
+function withAiCreditRow(
+  table: PlansComparison,
+  plans: PublicPlan[],
+  usd: boolean,
+  locale: Locale,
+): PlansComparison {
+  if (table.plans.length !== plans.length) return table;
+  if (table.rows.some((r) => r.label === AI_CREDIT_LABEL_FA)) return table;
+  const values = plans.map((plan) => aiCreditValue(plan.aiCredit, usd, locale));
+  if (values.every((v) => v === undefined)) return table;
+  return {
+    ...table,
+    rows: insertAiCreditRow(table.rows, {
+      label: AI_CREDIT_LABEL_FA,
+      values: values.map((v) => v ?? "—"),
+    }),
+  };
+}
+
+/**
  * تبدیل پلن‌های همگام‌شده اپلیکیشن به مدل نمایش صفحه قیمت‌گذاری. سایت فارسی قیمت تومانی
  * و بقیه زبان‌ها قیمت دلاری همان پلن‌ها را از API اپلیکیشن نشان می‌دهند.
  */
@@ -188,6 +255,7 @@ function mapRemotePlans(
     // نه قیمت ماهانه و نه سالانه در ارز صفحه: پلن «تماس با فروش» است
     const contactSales = !isFree && !monthlyPrice && !yearlyPrice;
     const format = (value: number) => (usd ? formatUsd(value, usdLocale) : faNumber.format(value));
+    const aiCredit = aiCreditValue(plan.aiCredit, usd, locale);
     return {
       note:
         period === "yearly" && !isFree && yearlyTotal
@@ -222,7 +290,9 @@ function mapRemotePlans(
       cta: isFree ? "شروع کنید" : contactSales ? "تماس با فروش" : "شروع رایگان",
       contactSales,
       popular: plan.popular,
-      limits: plan.limits,
+      limits: aiCredit
+        ? insertAiCreditRow(plan.limits, { label: AI_CREDIT_LABEL_FA, value: aiCredit })
+        : plan.limits,
       features: plan.features,
       group,
       // مقایسه با پلن فعلی کاربر با قیمت اصلی پلن، نه ارز نمایش صفحه
@@ -360,6 +430,14 @@ function PricingPage() {
   // جدول هر تب فقط ستون‌های همان تب (داده‌ی قدیمی بدون comparisons از جدول کلی برش می‌خورد)
   const groupComparison = (group: PricingGroup): PlansComparison =>
     comparisonForGroup(remotePlans as NonNullable<typeof remotePlans>, group);
+  // ردیف اعتبار هوش مصنوعی پلن‌های همان تب (به ارز صفحه) به جدول همگام‌شده‌ی آن افزوده می‌شود
+  const withGroupAiCredit = (table: PlansComparison, group: PricingGroup): PlansComparison =>
+    withAiCreditRow(
+      table,
+      (remotePlans?.plans ?? []).filter((p) => parsePricingGroup(p.group) === group),
+      usd,
+      i18n.locale,
+    );
   // بدون تب: یک جدول مثل قبل (جدول همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت با نام
   // کارت‌ها به زبان صفحه)
   const singleComparison = fromApp && groups[0] ? groupComparison(groups[0]) : undefined;
@@ -370,7 +448,9 @@ function PricingPage() {
     fromApp && !groups[0]
       ? { plans: [], rows: [] }
       : filterComparison(
-          singleComparison?.rows.length ? singleComparison : fallbackComparison,
+          singleComparison?.rows.length && groups[0]
+            ? withGroupAiCredit(singleComparison, groups[0])
+            : fallbackComparison,
           mentions,
         );
   const pricingUrl = localizedUrl(settings, i18n.locale, "/pricing");
@@ -530,7 +610,9 @@ function PricingPage() {
                       className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
                     >
                       <span>{translateText(l.label)}</span>
-                      <span className="font-bold text-foreground">{translateText(l.value)}</span>
+                      <span className="text-end font-bold text-foreground">
+                        {translateText(l.value)}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -796,7 +878,9 @@ function PricingPage() {
                   {group === "human_ai" && renderTrialBanner()}
                   {renderPlans(plans.filter((p) => p.group === group))}
                   {group === "human" && renderBiggerTeam()}
-                  {table.rows.length ? renderComparison(filterComparison(table, mentions)) : null}
+                  {table.rows.length
+                    ? renderComparison(filterComparison(withGroupAiCredit(table, group), mentions))
+                    : null}
                 </div>
               );
             })}

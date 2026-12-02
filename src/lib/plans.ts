@@ -26,6 +26,48 @@ export interface PublicPlan {
   group: PricingGroup;
   /** تعداد اپراتور نامحدود (max_agents منفی در اپلیکیشن) */
   unlimitedOperators?: boolean | undefined;
+  /**
+   * اعتبار هوش مصنوعی ماهانه پلن (ai_credit در GET /api/plans)؛ null یعنی پلن اعتبار هوش مصنوعی
+   * ندارد و ردیفی برایش نشان داده نمی‌شود.
+   */
+  aiCredit?: PlanAiCredit | null | undefined;
+}
+
+/**
+ * اعتبار هوش مصنوعی ماهانه یک پلن: مبلغ تومانی (ریال اپلیکیشن ÷ ۱۰)، مبلغ دلاری به نرخی که کیف
+ * پول هوش مصنوعی اپلیکیشن با آن کسر می‌کند (null یعنی اپلیکیشن نرخ را نخواند) و تعداد تقریبی
+ * گفتگویی که این اعتبار پوشش می‌دهد (برآورد اپلیکیشن، null اگر نفرستد).
+ */
+export interface PlanAiCredit {
+  toman: number;
+  usd: number | null;
+  conversations: number | null;
+}
+
+/** برچسب ردیف اعتبار هوش مصنوعی در «محدودیت‌ها و سقف‌ها» و جدول مقایسه */
+export const AI_CREDIT_LABEL_FA = "اعتبار هوش مصنوعی ماهانه";
+
+function positiveNumber(value: unknown): number | null {
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/**
+ * ai_credit پاسخ API: { irr, usd, conversations } یا null. بدون مبلغ ریالی مثبت null (پلن بدون
+ * اعتبار)؛ دلار به دو رقم اعشار و تعداد گفتگو به عدد صحیح گرد می‌شود و نامعتبرشان null است.
+ */
+export function parseAiCredit(value: unknown): PlanAiCredit | null {
+  if (!value || typeof value !== "object") return null;
+  const { irr, usd, conversations } = value as Record<string, unknown>;
+  const rial = positiveNumber(irr);
+  if (rial === null) return null;
+  const dollars = positiveNumber(usd);
+  const count = positiveNumber(conversations);
+  return {
+    toman: Math.round(rial / 10),
+    usd: dollars === null ? null : Math.round(dollars * 100) / 100,
+    conversations: count === null ? null : Math.round(count),
+  };
 }
 
 /** دو تب صفحه قیمت‌گذاری: «پشتیبانی انسانی» و «انسان + هوش مصنوعی» */

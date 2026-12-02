@@ -6,6 +6,7 @@ import {
   LIMIT_LABELS_FA,
   NOT_OFFERED_FEATURE_KEYS,
   PRICING_GROUPS,
+  parseAiCredit,
   parsePricingGroup,
   parseSignupTrialDays,
   planHasFeature,
@@ -31,6 +32,8 @@ interface RemotePlan {
   pricing_group?: string;
   /** برچسب «پیشنهادی» که سوپرادمین روی کارت پلن در اپلیکیشن می‌گذارد */
   is_popular?: boolean;
+  /** اعتبار هوش مصنوعی ماهانه: { irr, usd, conversations } یا null (پلن بدون اعتبار) */
+  ai_credit?: unknown;
 }
 
 /** مبلغ ذخیره‌شده در اپلیکیشن ریال است؛ نمایش سایت تومان است */
@@ -92,6 +95,8 @@ function normalize(remote: RemotePlan, index: number): PublicPlan {
     popular: false,
     group: parsePricingGroup(remote.pricing_group),
     unlimitedOperators: isUnlimited(limits["max_agents"]),
+    // ردیف «اعتبار هوش مصنوعی ماهانه» از این فیلد است، نه از سقف پنهان ai_credits_per_month
+    aiCredit: parseAiCredit(remote.ai_credit),
   };
 }
 
