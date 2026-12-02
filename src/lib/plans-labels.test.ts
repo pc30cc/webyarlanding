@@ -125,41 +125,132 @@ describe("plan comparison price does not depend on the page currency", () => {
 });
 
 describe("biggerPlanInOtherTab", () => {
-  const p = (name: string, group: "human" | "human_ai", comparePrice: number) => ({
-    name,
-    group,
-    comparePrice,
+  const p = (
+    name: string,
+    group: "human" | "human_ai",
+    comparePrice: number,
+    maxOperators?: number | null,
+  ) => ({ name, group, comparePrice, maxOperators });
+
+  // The lineup of 2026-12-02: the Human tab's own Business has unlimited operators
+  const lineup = [
+    p("startup", "human", 399_000, 3),
+    p("pro", "human", 1_490_000, 10),
+    p("business", "human", 3_990_000, null),
+    p("startup-ai", "human_ai", 599_000, 3),
+    p("pro-ai", "human_ai", 1_990_000, 10),
+    p("business-ai", "human_ai", 5_000_000, null),
+  ];
+
+  it("is hidden for today's lineup, although the other tab's Business is the priciest", () => {
+    expect(biggerPlanInOtherTab(lineup)).toBeUndefined();
+    // The same with -1 as unlimited, and in the shown dollar prices
+    expect(
+      biggerPlanInOtherTab(
+        lineup.map((plan) => ({
+          ...plan,
+          maxOperators: plan.maxOperators === null ? -1 : plan.maxOperators,
+        })),
+      ),
+    ).toBeUndefined();
   });
 
-  it("names the priciest plan of the other tab only when it beats every human plan", () => {
-    const plans = [p("free", "human", 0), p("basic", "human", 10), p("ai", "human_ai", 20)];
-    expect(biggerPlanInOtherTab(plans)?.name).toBe("ai");
-    expect(biggerPlanInOtherTab([...plans, p("big", "human", 30)])).toBeUndefined();
-  });
-
-  it("ignores plans without a price in the shown currency on both sides", () => {
-    // A human plan with no price here (contact sales) does not hide the pointer
+  it("names the other tab's priciest plan with more operators than every human plan", () => {
+    // The Human tab tops out at 10: both unlimited and 20 beat it, the priciest of them is named
+    const humanTopsAt10 = [
+      p("startup", "human", 10, 3),
+      p("pro", "human", 30, 10),
+      p("small-ai", "human_ai", 15, 3),
+      p("team-ai", "human_ai", 40, 20),
+      p("big-ai", "human_ai", 60, null),
+    ];
+    expect(biggerPlanInOtherTab(humanTopsAt10)?.name).toBe("big-ai");
+    // A finite number above the Human tab's top is enough
+    expect(
+      biggerPlanInOtherTab([p("pro", "human", 30, 10), p("team-ai", "human_ai", 20, 11)])?.name,
+    ).toBe("team-ai");
+    // Unlimited beats any number, even when cheaper than every human plan
+    expect(
+      biggerPlanInOtherTab([p("pro", "human", 30, 1000), p("ai", "human_ai", 5, -1)])?.name,
+    ).toBe("ai");
+    // Among several, the priciest; on a tie the later one in the list
     expect(
       biggerPlanInOtherTab([
-        p("basic", "human", 10),
-        p("contact", "human", Infinity),
-        p("ai", "human_ai", 20),
+        p("pro", "human", 30, 10),
+        p("a", "human_ai", 50, 20),
+        p("b", "human_ai", 50, null),
+        p("c", "human_ai", 45, null),
+      ])?.name,
+    ).toBe("b");
+  });
+
+  it("needs more operators, never just a higher price", () => {
+    // Equal is not more
+    expect(
+      biggerPlanInOtherTab([p("pro", "human", 30, 10), p("pro-ai", "human_ai", 90, 10)]),
+    ).toBeUndefined();
+    expect(
+      biggerPlanInOtherTab([p("biz", "human", 30, null), p("biz-ai", "human_ai", 90, -1)]),
+    ).toBeUndefined();
+    // Fewer operators but pricier: no pointer
+    expect(
+      biggerPlanInOtherTab([p("biz", "human", 30, null), p("ai", "human_ai", 90, 50)]),
+    ).toBeUndefined();
+  });
+
+  it("never decides by slug or name", () => {
+    // Named like today's lineup, but the operators say the Human tab tops out at 5
+    const renamed = [
+      p("business", "human", 3_990_000, 5),
+      p("startup-ai", "human_ai", 599_000, 6),
+      p("business-ai", "human_ai", 5_000_000, 5),
+    ];
+    expect(biggerPlanInOtherTab(renamed)?.name).toBe("startup-ai");
+  });
+
+  it("stays hidden when an operator limit it needs is unknown", () => {
+    // A human plan without a known limit: the other tab cannot be said to have more
+    expect(
+      biggerPlanInOtherTab([
+        p("basic", "human", 10, 3),
+        p("x", "human", 20),
+        p("ai", "human_ai", 9, null),
+      ]),
+    ).toBeUndefined();
+    // A plan of the other tab without a known limit is never named
+    expect(
+      biggerPlanInOtherTab([p("basic", "human", 10, 3), p("ai", "human_ai", 90)]),
+    ).toBeUndefined();
+    expect(
+      biggerPlanInOtherTab([
+        p("basic", "human", 10, 3),
+        p("ai", "human_ai", 20, 5),
+        p("unknown", "human_ai", 90),
       ])?.name,
     ).toBe("ai");
+    // No human plan at all: nothing to compare with
+    expect(biggerPlanInOtherTab([p("ai", "human_ai", 20, null)])).toBeUndefined();
+  });
+
+  it("counts every human plan, priced or not, and names only a priced plan of the other tab", () => {
+    // A contact-sales human plan with unlimited operators hides the pointer
+    expect(
+      biggerPlanInOtherTab([
+        p("basic", "human", 10, 3),
+        p("contact", "human", Infinity, null),
+        p("ai", "human_ai", 20, null),
+      ]),
+    ).toBeUndefined();
     // A price-less plan of the other tab is never the one named
     expect(
       biggerPlanInOtherTab([
-        p("basic", "human", 10),
-        p("ai", "human_ai", 20),
-        p("contact", "human_ai", Infinity),
+        p("basic", "human", 10, 3),
+        p("ai", "human_ai", 20, 10),
+        p("contact", "human_ai", Infinity, null),
       ])?.name,
     ).toBe("ai");
     expect(
-      biggerPlanInOtherTab([p("basic", "human", 10), p("contact", "human_ai", Infinity)]),
-    ).toBeUndefined();
-    // No priced human plan to compare with: no pointer
-    expect(
-      biggerPlanInOtherTab([p("contact", "human", Infinity), p("ai", "human_ai", 20)]),
+      biggerPlanInOtherTab([p("basic", "human", 10, 3), p("contact", "human_ai", Infinity, null)]),
     ).toBeUndefined();
   });
 });

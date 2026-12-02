@@ -94,16 +94,21 @@ function normalize(remote: RemotePlan, index: number): PublicPlan {
     // در loadRemotePlans از is_popular یا (API قدیمی) پلن میانی هر تب تعیین می‌شود
     popular: false,
     group: parsePricingGroup(remote.pricing_group),
-    unlimitedOperators: isUnlimited(limits["max_agents"]),
+    maxOperators: operatorLimit(limits["max_agents"]),
     // ردیف «اعتبار هوش مصنوعی ماهانه» از این فیلد است، نه از سقف پنهان ai_credits_per_month
     aiCredit: parseAiCredit(remote.ai_credit),
   };
 }
 
-/** سقف منفی در اپلیکیشن یعنی نامحدود (مثل limitText) */
-function isUnlimited(value: unknown): boolean {
-  const n = typeof value === "number" ? value : Number(value);
-  return value !== null && value !== undefined && Number.isFinite(n) && n < 0;
+/**
+ * سقف اپراتور (limits.max_agents): عدد نامنفی همان سقف (به عدد صحیح)، منفی نامحدود (null، مثل
+ * limitText) و غایب یا نامعتبر undefined (نامعلوم).
+ */
+function operatorLimit(value: unknown): number | null | undefined {
+  if (typeof value === "string" && value.trim() === "") return undefined;
+  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return undefined;
+  return n < 0 ? null : Math.floor(n);
 }
 
 /** کلیدهای مرتب‌شده: ابتدا کلیدهای مهم، سپس بقیه کلیدهای شناخته‌شده */

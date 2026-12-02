@@ -24,8 +24,11 @@ export interface PublicPlan {
   popular: boolean;
   /** تب صفحه قیمت‌گذاری (pricing_group در اپلیکیشن)؛ مقدار ناشناخته یا غایب یعنی human */
   group: PricingGroup;
-  /** تعداد اپراتور نامحدود (max_agents منفی در اپلیکیشن) */
-  unlimitedOperators?: boolean | undefined;
+  /**
+   * سقف تعداد اپراتور پلن (limits.max_agents در اپلیکیشن): عدد یعنی همان سقف، null یعنی نامحدود
+   * (max_agents منفی) و undefined یعنی اپلیکیشن سقفی نفرستاده (نامعلوم).
+   */
+  maxOperators?: number | null | undefined;
   /**
    * اعتبار هوش مصنوعی ماهانه پلن (ai_credit در GET /api/plans)؛ null یعنی پلن اعتبار هوش مصنوعی
    * ندارد و ردیفی برایش نشان داده نمی‌شود.
@@ -143,25 +146,43 @@ export function planShownMonthlyPrice(plan: PlanPrices, currency: "IRR" | "USD")
 }
 
 /**
- * گران‌ترین پلن تب «انسان + هوش مصنوعی» که از همه‌ی پلن‌های تب «پشتیبانی انسانی» گران‌تر است
- * (فقط با قیمت و تب، نه نام یا slug)؛ اگر چنین پلنی نیست undefined. در قیمت برابر پلن بعدی
- * فهرست (ترتیب اپلیکیشن) انتخاب می‌شود. فقط پلن‌هایی که در ارز صفحه قیمت دارند مقایسه می‌شوند:
- * پلن بی‌قیمت در آن ارز («تماس بگیرید»، comparePrice بی‌نهایت) در هیچ‌کدام از دو تب حساب
- * نمی‌شود؛ نه در تب انسانی راهنما را پنهان می‌کند و نه در تب دیگر «بزرگ‌تر» نامیده می‌شود.
- * تب انسانی بدون هیچ پلن قیمت‌دار هم راهنما ندارد.
+ * سقف اپراتور برای مقایسه: null یا عدد منفی (نامحدود) بی‌نهایت، عدد نامنفی همان عدد و بقیه
+ * (سقف نامعلوم) undefined.
+ */
+export function operatorCapacity(maxOperators: number | null | undefined): number | undefined {
+  if (maxOperators === null) return Infinity;
+  if (typeof maxOperators !== "number" || Number.isNaN(maxOperators)) return undefined;
+  return maxOperators < 0 ? Infinity : maxOperators;
+}
+
+/**
+ * راهنمای «تیم بزرگ‌تری دارید؟» در تب «پشتیبانی انسانی»: فقط وقتی تب «انسان + هوش مصنوعی» پلنی
+ * دارد که اپراتورش از همه‌ی پلن‌های تب انسانی بیشتر است (نامحدود از هر عددی بیشتر است و برابر
+ * بیشتر نیست)، و از میان آن‌ها گران‌ترین به ارز صفحه نام برده می‌شود (در قیمت برابر پلن بعدی
+ * فهرست، به ترتیب اپلیکیشن). فقط با سقف اپراتور، قیمت و تب، هرگز با نام یا slug.
+ * همه‌ی پلن‌های تب انسانی، با قیمت یا بی‌قیمت، در سقف حساب می‌شوند چون همه در آن تب دیده می‌شوند؛
+ * اگر سقف یکی از آن‌ها نامعلوم است (یا تب انسانی خالی است) راهنما نشان داده نمی‌شود، چون
+ * نمی‌توان گفت تب دیگر بیشتر دارد. پلن تب دیگر با سقف نامعلوم یا بدون قیمت در ارز صفحه («تماس
+ * بگیرید»، comparePrice بی‌نهایت) هرگز نام برده نمی‌شود.
  */
 export function biggerPlanInOtherTab<
-  T extends { group?: PricingGroup | undefined; comparePrice: number },
+  T extends {
+    group?: PricingGroup | undefined;
+    comparePrice: number;
+    maxOperators?: number | null | undefined;
+  },
 >(plans: readonly T[]): T | undefined {
-  const priced = plans.filter((p) => Number.isFinite(p.comparePrice));
-  const human = priced.filter((p) => p.group === "human");
-  const other = priced.filter((p) => p.group === "human_ai");
-  if (human.length === 0 || other.length === 0) return undefined;
-  const humanMax = Math.max(...human.map((p) => p.comparePrice));
+  const humanCaps = plans
+    .filter((p) => p.group === "human")
+    .map((p) => operatorCapacity(p.maxOperators));
+  if (humanCaps.length === 0 || humanCaps.some((cap) => cap === undefined)) return undefined;
+  const humanMax = Math.max(...(humanCaps as number[]));
   let best: T | undefined;
-  for (const plan of other) {
-    if (plan.comparePrice > humanMax && (!best || plan.comparePrice >= best.comparePrice))
-      best = plan;
+  for (const plan of plans) {
+    if (plan.group !== "human_ai" || !Number.isFinite(plan.comparePrice)) continue;
+    const cap = operatorCapacity(plan.maxOperators);
+    if (cap === undefined || cap <= humanMax) continue;
+    if (!best || plan.comparePrice >= best.comparePrice) best = plan;
   }
   return best;
 }

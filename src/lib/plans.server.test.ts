@@ -206,13 +206,29 @@ describe("signup trial days and unlimited operators", () => {
     }
   });
 
-  it("marks plans whose operator limit is unlimited", async () => {
+  it("carries the operator limit: a number, null for unlimited, undefined when not sent", async () => {
     respond({ plans });
     const result = await loadRemotePlans();
-    expect(result?.plans.map((p) => [p.slug, p.unlimitedOperators])).toEqual([
-      ["s", false],
-      ["b", true],
-      ["n", false],
+    expect(result?.plans.map((p) => [p.slug, p.maxOperators])).toEqual([
+      ["s", 3],
+      ["b", null],
+      ["n", undefined],
+    ]);
+    respond({
+      plans: [
+        { slug: "str", sort_order: 0, limits: { max_agents: "10" } },
+        { slug: "neg", sort_order: 1, limits: { max_agents: "-1" } },
+        { slug: "nul", sort_order: 2, limits: { max_agents: null } },
+        { slug: "bad", sort_order: 3, limits: { max_agents: "many" } },
+        { slug: "empty", sort_order: 4, limits: { max_agents: "" } },
+      ],
+    });
+    expect((await loadRemotePlans())?.plans.map((p) => p.maxOperators)).toEqual([
+      10,
+      null,
+      undefined,
+      undefined,
+      undefined,
     ]);
   });
 });

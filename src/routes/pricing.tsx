@@ -4,17 +4,7 @@ import { LOCALE_INFO, type Locale } from "@/lib/locales";
 import { useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import {
-  Check,
-  CheckCircle2,
-  Zap,
-  Star,
-  Crown,
-  Rocket,
-  ChevronLeft,
-  Sparkles,
-  Users,
-} from "lucide-react";
+import { Check, CheckCircle2, Zap, Star, Crown, ChevronLeft, Sparkles, Users } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
@@ -25,6 +15,7 @@ import {
   PRICING_GROUP_LABELS_FA,
   biggerPlanInOtherTab,
   comparisonForGroup,
+  operatorCapacity,
   parseDefaultTab,
   parsePricingGroup,
   parseSignupTrialDays,
@@ -39,7 +30,7 @@ import {
   type PricingGroup,
   type PublicPlan,
 } from "@/lib/plans";
-import { FALLBACK_COMPARISON, FALLBACK_PLANS } from "@/lib/plans-fallback";
+import { FALLBACK_COMPARISONS, FALLBACK_PLANS } from "@/lib/plans-fallback";
 import { useCurrentPlanSlug } from "@/lib/useCurrentPlan";
 import { getPublicSeoPage } from "@/lib/seo.functions";
 import { buildPageMeta, buildBreadcrumbJsonLd, localizedUrl, safeJsonLdHtml } from "@/lib/seo-meta";
@@ -97,7 +88,7 @@ interface DisplayPlan {
   popular?: boolean;
   limits: { label: string; value: string }[];
   features: string[];
-  /** تب پلن (فقط پلن‌های همگام‌شده با اپ؛ پلن‌های پیش‌فرض سایت تب ندارند) */
+  /** تب پلن (پلن‌های همگام‌شده با اپ و پلن‌های پیش‌فرض سایت) */
   group?: PricingGroup | undefined;
   /**
    * قیمت ماهانه برای مقایسه با پلن فعلی کاربر (ارتقاء / در دسترس نیست): رایگان ۰ و قیمت
@@ -109,8 +100,8 @@ interface DisplayPlan {
    * بدون قیمت در آن ارز (تماس بگیرید) بی‌نهایت.
    */
   comparePrice: number;
-  /** تعداد اپراتور نامحدود */
-  unlimitedOperators?: boolean | undefined;
+  /** سقف تعداد اپراتور: عدد، null نامحدود، undefined نامعلوم (PublicPlan.maxOperators) */
+  maxOperators?: number | null | undefined;
 }
 
 const PLAN_ICONS = [Zap, Star, Crown];
@@ -298,24 +289,17 @@ function mapRemotePlans(
       // مقایسه با پلن فعلی کاربر با قیمت اصلی پلن، نه ارز نمایش صفحه
       sortPrice: isFree ? 0 : planSortPrice(plan),
       comparePrice: planShownMonthlyPrice(plan, usd ? "USD" : "IRR"),
-      unlimitedOperators: plan.unlimitedOperators === true,
+      maxOperators: plan.maxOperators,
     };
   });
 }
 
-/** آیکن کارت پلن‌های پیش‌فرض: رایگان، استارتاپ، حرفه‌ای، تجاری */
-const FALLBACK_ICONS = [Zap, Rocket, Star, Crown];
-
 /**
  * پلن‌های پیش‌فرض سایت وقتی API پلن‌ها در دسترس نیست (FALLBACK_PLANS) با همان قواعد نمایش
- * پلن‌های همگام‌شده: قیمت تومانی در سایت فارسی و قیمت دلاری در بقیه زبان‌ها. بدون تب.
+ * پلن‌های همگام‌شده: قیمت تومانی در سایت فارسی، قیمت دلاری در بقیه زبان‌ها، و همان دو تب.
  */
 function fallbackPlans(period: "monthly" | "yearly", locale: Locale, usd: boolean): DisplayPlan[] {
-  return mapRemotePlans(FALLBACK_PLANS, period, locale, usd).map((plan, i) => ({
-    ...plan,
-    icon: FALLBACK_ICONS[i] ?? Star,
-    group: undefined,
-  }));
+  return mapRemotePlans(FALLBACK_PLANS, period, locale, usd);
 }
 
 /**
@@ -414,49 +398,55 @@ function PricingPage() {
   const remoteAll = remotePlans
     ? stripMentions(mapRemotePlans(remotePlans.plans, activePeriod, i18n.locale, usd), mentions)
     : [];
-  // پلن‌های پیش‌فرض سایت فقط وقتی اپ هیچ پلنی نفرستاده؛ نمایش هوش مصنوعی خاموش: تب «انسان +
-  // هوش مصنوعی» و پلن‌هایش کاملاً پنهان می‌شوند (حتی اگر فهرست خالی شود، قیمت ساختگی نشان نمی‌دهیم)
+  // پلن‌های پیش‌فرض سایت (با همان دو تب) فقط وقتی اپ هیچ پلنی نفرستاده
   const fromApp = remoteAll.length > 0;
-  const plans = fromApp
-    ? remoteAll.filter((p) => aiEnabled || p.group !== "human_ai")
+  const allPlans = fromApp
+    ? remoteAll
     : stripMentions(fallbackPlans(activePeriod, i18n.locale, usd), mentions);
-  // پلن‌های پیش‌فرض سایت تب ندارند؛ تب‌ها فقط وقتی هر دو گروه حداقل یک پلن دارند
-  const groups = fromApp ? PRICING_GROUPS.filter((g) => plans.some((p) => p.group === g)) : [];
+  // نمایش هوش مصنوعی خاموش: تب «انسان + هوش مصنوعی» و پلن‌هایش کاملاً پنهان می‌شوند (حتی اگر
+  // فهرست خالی شود، قیمت ساختگی نشان نمی‌دهیم)
+  const plans = allPlans.filter((p) => aiEnabled || p.group !== "human_ai");
+  // تب‌ها فقط وقتی هر دو گروه حداقل یک پلن دارند
+  const groups = PRICING_GROUPS.filter((g) => plans.some((p) => p.group === g));
   const tabbed = groups.length === PRICING_GROUPS.length;
   // پلن فعلی کاربر حتی اگر در تب پنهان باشد، برای مقایسه قیمت پیدا می‌شود
-  const currentPlan = currentSlug
-    ? (fromApp ? remoteAll : plans).find((p) => p.slug === currentSlug)
-    : undefined;
-  // جدول هر تب فقط ستون‌های همان تب (داده‌ی قدیمی بدون comparisons از جدول کلی برش می‌خورد)
+  const currentPlan = currentSlug ? allPlans.find((p) => p.slug === currentSlug) : undefined;
+  // جدول هر تب فقط ستون‌های همان تب (داده‌ی قدیمی بدون comparisons از جدول کلی برش می‌خورد)؛
+  // جدول پیش‌فرض هر تب با نام کارت‌ها به زبان صفحه
   const groupComparison = (group: PricingGroup): PlansComparison =>
-    comparisonForGroup(remotePlans as NonNullable<typeof remotePlans>, group);
+    fromApp
+      ? comparisonForGroup(remotePlans as NonNullable<typeof remotePlans>, group)
+      : {
+          ...FALLBACK_COMPARISONS[group],
+          plans: allPlans.filter((p) => p.group === group).map((p) => p.name),
+        };
   // ردیف اعتبار هوش مصنوعی پلن‌های همان تب (به ارز صفحه) به جدول همگام‌شده‌ی آن افزوده می‌شود
   const withGroupAiCredit = (table: PlansComparison, group: PricingGroup): PlansComparison =>
     withAiCreditRow(
       table,
-      (remotePlans?.plans ?? []).filter((p) => parsePricingGroup(p.group) === group),
+      (fromApp ? (remotePlans?.plans ?? []) : FALLBACK_PLANS).filter(
+        (p) => parsePricingGroup(p.group) === group,
+      ),
       usd,
       i18n.locale,
     );
-  // بدون تب: یک جدول مثل قبل (جدول همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت با نام
-  // کارت‌ها به زبان صفحه)
-  const singleComparison = fromApp && groups[0] ? groupComparison(groups[0]) : undefined;
-  const fallbackComparison: PlansComparison = fromApp
-    ? FALLBACK_COMPARISON
-    : { ...FALLBACK_COMPARISON, plans: plans.map((p) => p.name) };
+  // بدون تب: یک جدول، همان جدول تنها تب (همگام‌شده، یا اگر خالی باشد جدول پیش‌فرض سایت برای
+  // همان تب)
+  const singleComparison = groups[0] ? groupComparison(groups[0]) : undefined;
   const comparison: PlansComparison =
-    fromApp && !groups[0]
+    !groups[0] || !singleComparison
       ? { plans: [], rows: [] }
       : filterComparison(
-          singleComparison?.rows.length && groups[0]
+          singleComparison.rows.length
             ? withGroupAiCredit(singleComparison, groups[0])
-            : fallbackComparison,
+            : FALLBACK_COMPARISONS[groups[0]],
           mentions,
         );
   const pricingUrl = localizedUrl(settings, i18n.locale, "/pricing");
   // بنر آزمایش رایگان فقط وقتی اپلیکیشن برای ثبت‌نام تازه روز آزمایش گزارش می‌کند (هرگز عدد ثابت)
   const trialDays = plans.length > 0 ? parseSignupTrialDays(remotePlans?.signupTrialDays) : null;
-  // راهنمای «تیم بزرگ‌تر» در تب انسانی: گران‌ترین پلن تب دیگر که از همه پلن‌های این تب گران‌تر است
+  // راهنمای «تیم بزرگ‌تر» در تب انسانی: فقط وقتی تب دیگر پلنی با اپراتور بیشتر از همه پلن‌های
+  // این تب دارد، گران‌ترینِ آن‌ها
   const biggerPlan = tabbed ? biggerPlanInOtherTab(plans) : undefined;
   const tablistRef = useRef<HTMLDivElement | null>(null);
 
@@ -713,7 +703,7 @@ function PricingPage() {
         <Users className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
         <p className="min-w-0 grow text-sm text-foreground">
           {translateText(
-            biggerPlan.unlimitedOperators
+            operatorCapacity(biggerPlan.maxOperators) === Infinity
               ? `تیم بزرگ‌تری دارید؟ پلن «${biggerPlan.name}» با اپراتور نامحدود در تب «${PRICING_GROUP_LABELS_FA.human_ai}» است.`
               : `تیم بزرگ‌تری دارید؟ پلن «${biggerPlan.name}» در تب «${PRICING_GROUP_LABELS_FA.human_ai}» است.`,
           )}
