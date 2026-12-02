@@ -70,6 +70,11 @@ interface DisplayPlan {
   price: string;
   unit: string;
   cta: string;
+  /**
+   * پلن بدون قیمت در ارز نمایش صفحه (نه ماهانه و نه سالانه): دکمه «تماس با فروش» و /contact.
+   * فقط نبود قیمت این را تعیین می‌کند، هرگز اسلاگ پلن.
+   */
+  contactSales: boolean;
   note?: string | undefined;
   /** قیمت ماهانه برای داده ساختاریافته (Offer) */
   offer?: { price: number; currency: "IRR" | "USD" } | undefined;
@@ -160,6 +165,8 @@ function mapRemotePlans(
           : Math.round(amount / 12)
         : amount;
     const isFree = plan.isFree || perMonth === 0;
+    // نه قیمت ماهانه و نه سالانه در ارز صفحه: پلن «تماس با فروش» است
+    const contactSales = !isFree && !monthlyPrice && !yearlyPrice;
     const format = (value: number) => (usd ? formatUsd(value, usdLocale) : faNumber.format(value));
     return {
       note:
@@ -190,12 +197,10 @@ function mapRemotePlans(
             ? { price: perMonth, currency: "USD" }
             : { price: perMonth * 10, currency: "IRR" }
           : undefined,
-      // پلن enterprise (تجاری) در renderPlans به /contact می‌رود؛ برچسب دکمه باید با همان مقصد بخواند
-      cta: isFree
-        ? "شروع کنید"
-        : perMonth && plan.slug !== "enterprise"
-          ? "شروع رایگان"
-          : "تماس با فروش",
+      // هر پلن قیمت‌دار همان دکمه بقیه را دارد؛ «تماس با فروش» (و /contact در renderPlans) فقط
+      // برای پلنی است که در ارز صفحه قیمت ندارد، هرگز به خاطر اسلاگش.
+      cta: isFree ? "شروع کنید" : contactSales ? "تماس با فروش" : "شروع رایگان",
+      contactSales,
       popular: plan.popular,
       limits: plan.limits,
       features: plan.features,
@@ -429,7 +434,7 @@ function PricingPage() {
           ? "پلن فعلی شما"
           : isBlocked
             ? "در دسترس نیست"
-            : isUpgrade
+            : isUpgrade && !plan.contactSales
               ? "ارتقاء پلن"
               : plan.cta;
         const hiddenCount =
@@ -522,7 +527,7 @@ function PricingPage() {
             ) : (
               <a
                 href={localizeHref(
-                  plan.slug === "enterprise"
+                  plan.contactSales
                     ? "/contact"
                     : isUpgrade
                       ? settings.auth.panelUrl || settings.auth.signupUrl || "/contact"

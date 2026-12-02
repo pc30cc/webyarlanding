@@ -9,7 +9,8 @@ import {
 /**
  * پلن‌های پیش‌فرض سایت، فقط وقتی API پلن‌های اپلیکیشن در دسترس نیست. همان چهار پلن عمومی اپ
  * (ترتیب، نام، قیمت و سقف‌های کلیدی) تا صفحه قیمت‌گذاری در نبود API چیز متفاوتی نشان ندهد.
- * اسلاگ‌ها همان اسلاگ‌های اپ‌اند (اسلاگ pro تاریخی است و پلن «استارتاپ» است)؛ تغییرشان ندهید.
+ * اسلاگ‌ها همان اسلاگ‌های اپ‌اند (free، startup، pro، business از ۲۰۲۶-۱۱-۳۰). هیچ رفتاری (دکمه،
+ * مقصد، آیکن یا نشان) به اسلاگ بسته نیست.
  * قیمت سالانه ۱۰ برابر ماهانه است. امکانات فقط با کلیدهای FEATURE_LABELS_FA نوشته می‌شوند تا
  * برچسب‌ها با پلن‌های همگام‌شده یکی باشد و قابلیتی که اپ ندارد (NOT_OFFERED_FEATURE_KEYS)
  * تبلیغ نشود.
@@ -72,7 +73,7 @@ const SPECS: FallbackPlanSpec[] = [
     features: BASE_FEATURES,
   },
   {
-    slug: "pro",
+    slug: "startup",
     name: "استارتاپ",
     nameEn: "Startup",
     description: "برای کسب‌وکارهای نوپا",
@@ -84,7 +85,7 @@ const SPECS: FallbackPlanSpec[] = [
     features: BASE_FEATURES,
   },
   {
-    slug: "professional",
+    slug: "pro",
     name: "حرفه‌ای",
     nameEn: "Pro",
     description: "برای تیم‌های در حال رشد",
@@ -102,7 +103,7 @@ const SPECS: FallbackPlanSpec[] = [
     features: PRO_FEATURES,
   },
   {
-    slug: "enterprise",
+    slug: "business",
     name: "تجاری",
     nameEn: "Business",
     description: "برای کسب‌وکارهای بزرگ",
