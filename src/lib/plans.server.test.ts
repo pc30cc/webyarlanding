@@ -67,8 +67,19 @@ describe("plans synced from the app", () => {
         ok: true,
         json: async () => ({
           plans: [
-            { slug: "free", name: "Free", sort_order: 0, is_free: true, limits: { storage_mb: 0, storage_gb: 0 } },
-            { slug: "trial", name: "Trial", sort_order: 1, limits: { storage_mb: 1024, storage_gb: 1 } },
+            {
+              slug: "free",
+              name: "Free",
+              sort_order: 0,
+              is_free: true,
+              limits: { storage_mb: 0, storage_gb: 0 },
+            },
+            {
+              slug: "trial",
+              name: "Trial",
+              sort_order: 1,
+              limits: { storage_mb: 1024, storage_gb: 1 },
+            },
             { slug: "max", name: "Max", sort_order: 2, limits: { storage_mb: -1, storage_gb: -1 } },
           ],
         }),
@@ -77,7 +88,9 @@ describe("plans synced from the app", () => {
     const result = await loadRemotePlans();
     const labels = (result?.plans ?? []).flatMap((p) => p.limits.map((l) => l.label));
     expect(labels.every((label) => !label.includes("گیگابایت"))).toBe(true);
-    expect(result?.plans[1]?.limits).toEqual([{ label: "فضای ذخیره‌سازی (مگابایت)", value: "۱٬۰۲۴" }]);
+    expect(result?.plans[1]?.limits).toEqual([
+      { label: "فضای ذخیره‌سازی (مگابایت)", value: "۱٬۰۲۴" },
+    ]);
     const row = result?.comparison.rows.find((r) => r.label === "فضای ذخیره‌سازی (مگابایت)");
     expect(row?.values).toEqual(["۰", "۱٬۰۲۴", "نامحدود"]);
   });
@@ -164,5 +177,42 @@ describe("pricing tabs and the popular badge", () => {
       vi.fn(async () => ({ ok: false, json: async () => ({}) })),
     );
     expect(await loadRemotePlans()).toBeNull();
+  });
+});
+
+describe("signup trial days and unlimited operators", () => {
+  const respond = (body: Record<string, unknown>) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({ ok: true, json: async () => body })),
+    );
+  const plans = [
+    { slug: "s", name: "S", sort_order: 0, limits: { max_agents: 3 } },
+    { slug: "b", name: "B", sort_order: 1, pricing_group: "human_ai", limits: { max_agents: -1 } },
+    { slug: "n", name: "N", sort_order: 2 },
+  ];
+
+  it("passes signup_trial_days through to the page", async () => {
+    respond({ plans, signup_trial_days: 21 });
+    expect((await loadRemotePlans())?.signupTrialDays).toBe(21);
+  });
+
+  it("reads a missing, null, zero, negative or non-number value as no trial", async () => {
+    for (const value of [undefined, null, 0, -3, "14", Number.NaN, 0.5]) {
+      respond({ plans, signup_trial_days: value });
+      const result = await loadRemotePlans();
+      expect(result?.plans).toHaveLength(3);
+      expect(result?.signupTrialDays, String(value)).toBeNull();
+    }
+  });
+
+  it("marks plans whose operator limit is unlimited", async () => {
+    respond({ plans });
+    const result = await loadRemotePlans();
+    expect(result?.plans.map((p) => [p.slug, p.unlimitedOperators])).toEqual([
+      ["s", false],
+      ["b", true],
+      ["n", false],
+    ]);
   });
 });

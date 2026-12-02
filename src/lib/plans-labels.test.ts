@@ -4,6 +4,7 @@ import messages from "./site-translations.en.json";
 import turkish from "./site-translations.tr.json";
 import arabic from "./site-translations.ar.json";
 import {
+  biggerPlanInOtherTab,
   FEATURE_LABELS_FA,
   LIMIT_LABELS_FA,
   PRICING_GROUP_LABELS_FA,
@@ -120,5 +121,45 @@ describe("plan comparison price does not depend on the page currency", () => {
     expect(planCtaState(pricier, current)).toBe("upgrade");
     expect(planCtaState(cheaper, current)).toBe("blocked");
     expect(planCtaState(current, pricier)).toBe("blocked");
+  });
+});
+
+describe("biggerPlanInOtherTab", () => {
+  const p = (name: string, group: "human" | "human_ai", comparePrice: number) => ({
+    name,
+    group,
+    comparePrice,
+  });
+
+  it("names the priciest plan of the other tab only when it beats every human plan", () => {
+    const plans = [p("free", "human", 0), p("basic", "human", 10), p("ai", "human_ai", 20)];
+    expect(biggerPlanInOtherTab(plans)?.name).toBe("ai");
+    expect(biggerPlanInOtherTab([...plans, p("big", "human", 30)])).toBeUndefined();
+  });
+
+  it("ignores plans without a price in the shown currency on both sides", () => {
+    // A human plan with no price here (contact sales) does not hide the pointer
+    expect(
+      biggerPlanInOtherTab([
+        p("basic", "human", 10),
+        p("contact", "human", Infinity),
+        p("ai", "human_ai", 20),
+      ])?.name,
+    ).toBe("ai");
+    // A price-less plan of the other tab is never the one named
+    expect(
+      biggerPlanInOtherTab([
+        p("basic", "human", 10),
+        p("ai", "human_ai", 20),
+        p("contact", "human_ai", Infinity),
+      ])?.name,
+    ).toBe("ai");
+    expect(
+      biggerPlanInOtherTab([p("basic", "human", 10), p("contact", "human_ai", Infinity)]),
+    ).toBeUndefined();
+    // No priced human plan to compare with: no pointer
+    expect(
+      biggerPlanInOtherTab([p("contact", "human", Infinity), p("ai", "human_ai", 20)]),
+    ).toBeUndefined();
   });
 });

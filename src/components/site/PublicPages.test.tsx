@@ -111,8 +111,8 @@ const routes = [
 
 type RouteEntry = (typeof routes)[number];
 
-/** Server-renders one public route component with the test fixtures. */
-function renderRoute(
+/** The element of one public route component with the test fixtures (and its loader state). */
+function routeElement(
   [path, route]: RouteEntry,
   language: Locale,
   data: Record<string, unknown> = {},
@@ -194,13 +194,22 @@ function renderRoute(
     slug: "CRM",
   };
   const Component = route.options.component as ComponentType;
-  const html = renderToStaticMarkup(
-    <QueryClientProvider client={new QueryClient()}>
-      <SiteLanguageProvider settings={settings} locale={language} messages={messages}>
-        <Component />
-      </SiteLanguageProvider>
-    </QueryClientProvider>,
-  );
+  return {
+    post,
+    element: (
+      <QueryClientProvider client={new QueryClient()}>
+        <SiteLanguageProvider settings={settings} locale={language} messages={messages}>
+          <Component />
+        </SiteLanguageProvider>
+      </QueryClientProvider>
+    ),
+  };
+}
+
+/** Server-renders one public route component with the test fixtures. */
+function renderRoute(entry: RouteEntry, language: Locale, data: Record<string, unknown> = {}) {
+  const { element, post } = routeElement(entry, language, data);
+  const html = renderToStaticMarkup(element);
   const container = document.createElement("div");
   container.innerHTML = html;
   container.querySelectorAll("script,style").forEach((node) => node.remove());
@@ -756,6 +765,239 @@ describe("pricing tabs: human support and human + AI", () => {
         "plan-custom": [contact, expect.stringMatching(/\/contact$/)],
       });
     }
+  });
+
+  describe("free-trial banner", () => {
+    const trialBanner = (container: HTMLElement) =>
+      container.querySelector("#pricing-trial-title")?.closest("section") ?? null;
+
+    it("shows the app's trial days in the Human + AI panel, with Persian digits", () => {
+      const { container } = renderRoute(pricing, "fa", {
+        ...withPlans(),
+        remotePlans: { ...remotePlans, signupTrialDays: 21 },
+      });
+      const banner = trialBanner(container);
+      expect(banner?.closest("#pricing-panel-human_ai")).not.toBeNull();
+      expect(panel(container, "human")?.querySelector("#pricing-trial-title")).toBeNull();
+      expect(banner?.textContent).toContain("۲۱ روز آزمایش رایگان با همهٔ امکانات");
+      expect(banner?.textContent).toContain("بلافاصله بعد از ثبت‌نام، بدون پرداخت");
+      expect(banner?.textContent).not.toContain("21");
+      expect(banner?.textContent).not.toContain("۱۴");
+      const link = banner?.querySelector("a");
+      expect(link?.textContent).toBe("شروع آزمایش رایگان");
+      // The same sign-up address as the cards' "Start free"
+      expect(link?.getAttribute("href")).toBe(DEFAULT_SETTINGS.auth.signupUrl);
+      // Above the panel's cards
+      const firstCard = panel(container, "human_ai")?.querySelector("h3");
+      expect(
+        banner &&
+          firstCard &&
+          banner.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it("translates the banner in every language", () => {
+      const data = { ...withPlans(), remotePlans: { ...remotePlans, signupTrialDays: 7 } };
+      const text = (locale: Locale) => trialBanner(renderRoute(pricing, locale, data).container);
+      expect(text("en")?.textContent).toContain("Try everything free for 7 days");
+      expect(text("en")?.textContent).toContain("Starts the moment you sign up, no payment");
+      expect(text("en")?.textContent).toContain("Start free trial");
+      expect(text("tr")?.textContent).toContain("7 gün boyunca her şeyi ücretsiz deneyin");
+      expect(text("tr")?.textContent).toContain("Ücretsiz denemeyi başlat");
+      expect(text("ar")?.textContent).toContain("جرّب كل شيء مجانًا لمدة 7 يومًا");
+      expect(text("ar")?.textContent).toContain("ابدأ التجربة المجانية");
+      expect(text("en")?.textContent).not.toMatch(/[\u0600-\u06ff]/);
+    });
+
+    it("renders nothing when the app reports no trial", () => {
+      for (const signupTrialDays of [null, 0, undefined]) {
+        const { container } = renderRoute(pricing, "fa", {
+          remotePlans: { ...remotePlans, signupTrialDays },
+        });
+        expect(container.querySelector("#pricing-trial-title")).toBeNull();
+        expect(container.textContent).not.toContain("آزمایش رایگان");
+      }
+      // The site's own fallback plans never get one either
+      expect(renderRoute(pricing, "fa").container.textContent).not.toContain("آزمایش رایگان");
+    });
+
+    it("sits above the single plan list when the page has no tabs", () => {
+      const humanOnly = {
+        ...remotePlans,
+        plans: remotePlans.plans.filter((p) => p.group === "human"),
+        signupTrialDays: 10,
+      };
+      const { container } = renderRoute(pricing, "fa", { remotePlans: humanOnly });
+      expect(container.querySelector('[role="tablist"]')).toBeNull();
+      const banner = trialBanner(container);
+      expect(banner?.textContent).toContain("۱۰ روز آزمایش رایگان");
+      const firstCard = container.querySelector("h3");
+      expect(
+        banner &&
+          firstCard &&
+          banner.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+  });
+
+  describe("bigger-team pointer", () => {
+    // Business-like plan in the other tab: the priciest, unlimited operators, listed first on purpose
+    const withBigger = (extra: Record<string, unknown> = {}) => {
+      const plans = [
+        ...remotePlans.plans.filter((p) => p.group === "human"),
+        plan("team-xl", "human_ai", {
+          monthly: 2500000,
+          usdMonthly: 99,
+          unlimitedOperators: true,
+          ...extra,
+        }),
+        ...remotePlans.plans.filter((p) => p.group === "human_ai"),
+      ];
+      const names = (group?: string) =>
+        plans.filter((p) => !group || p.group === group).map((p) => p.name);
+      return {
+        plans,
+        comparison: comparison(names()),
+        comparisons: {
+          human: comparison(names("human")),
+          human_ai: comparison(names("human_ai")),
+        },
+      };
+    };
+    const pointerButton = (container: HTMLElement) =>
+      [...container.querySelectorAll("button")].find((b) =>
+        ["دیدن پلن", "See plan", "Planı gör", "عرض الخطة"].includes(b.textContent ?? ""),
+      );
+
+    it("names the priciest plan of the other tab and its unlimited operators", () => {
+      const { container } = renderRoute(pricing, "fa", { remotePlans: withBigger() });
+      const human = panel(container, "human");
+      expect(human?.textContent).toContain(
+        "تیم بزرگ‌تری دارید؟ پلن «plan-team-xl» با اپراتور نامحدود در تب «انسان + هوش مصنوعی» است.",
+      );
+      expect(pointerButton(human!)?.getAttribute("aria-controls")).toBe("pricing-panel-human_ai");
+      expect(pointerButton(panel(container, "human_ai")!)).toBeUndefined();
+      expect(panel(container, "human_ai")?.textContent).not.toContain("تیم بزرگ‌تری");
+      // Under the human cards, before its comparison table
+      const lastCard = [...(human?.querySelectorAll("h3") ?? [])].at(-1);
+      const button = pointerButton(human!);
+      expect(
+        lastCard &&
+          button &&
+          lastCard.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      const en = renderRoute(pricing, "en", { remotePlans: withBigger() }).container;
+      expect(panel(en, "human")?.textContent).toContain(
+        "Bigger team? The plan-team-xl plan, with unlimited operators, is in the Human + AI tab.",
+      );
+      expect(pointerButton(en)?.textContent).toBe("See plan");
+      const tr = renderRoute(pricing, "tr", { remotePlans: withBigger() }).container;
+      expect(pointerButton(tr)?.textContent).toBe("Planı gör");
+    });
+
+    it("leaves the operators out when the plan's operators are limited", () => {
+      const { container } = renderRoute(pricing, "fa", {
+        remotePlans: withBigger({ unlimitedOperators: false }),
+      });
+      expect(panel(container, "human")?.textContent).toContain(
+        "تیم بزرگ‌تری دارید؟ پلن «plan-team-xl» در تب «انسان + هوش مصنوعی» است.",
+      );
+      expect(container.textContent).not.toContain("اپراتور نامحدود");
+    });
+
+    it("renders nothing when the human tab has the priciest plan, or there are no tabs", () => {
+      const humanPriciest = {
+        ...remotePlans,
+        plans: remotePlans.plans.map((p) =>
+          p.slug === "basic" ? { ...p, monthly: 5000000, usdMonthly: 500 } : p,
+        ),
+      };
+      const priciest = renderRoute(pricing, "fa", { remotePlans: humanPriciest }).container;
+      expect(priciest.querySelector('[role="tablist"]')).not.toBeNull();
+      expect(priciest.textContent).not.toContain("تیم بزرگ‌تری");
+      expect(pointerButton(priciest)).toBeUndefined();
+      // No tabs (the AI switch hides the other tab): nothing either
+      const settings = structuredClone(DEFAULT_SETTINGS);
+      settings.aiMarketing.enabled = false;
+      const noTabs = renderRoute(pricing, "fa", { remotePlans: withBigger(), settings }).container;
+      expect(noTabs.querySelector('[role="tablist"]')).toBeNull();
+      expect(noTabs.textContent).not.toContain("تیم بزرگ‌تری");
+    });
+
+    it("compares prices in the currency the page shows", () => {
+      // The toman page's priciest plan is the dearest in dollars only on a cheap tier
+      const data = { remotePlans: withBigger({ usdMonthly: 40 }) };
+      expect(panel(renderRoute(pricing, "fa", data).container, "human")?.textContent).toContain(
+        "پلن «plan-team-xl» با اپراتور نامحدود",
+      );
+      expect(panel(renderRoute(pricing, "en", data).container, "human")?.textContent).toContain(
+        "Bigger team? The plan-ai-pro plan is in the Human + AI tab.",
+      );
+    });
+
+    it("skips plans without a price in the shown currency", () => {
+      // A human plan priced in toman only: on the dollar page it neither hides the pointer...
+      const tomanOnlyHuman = withBigger();
+      tomanOnlyHuman.plans.splice(
+        2,
+        0,
+        plan("human-toman", "human", { monthly: 3000000, usdMonthly: null }),
+      );
+      const en = renderRoute(pricing, "en", { remotePlans: tomanOnlyHuman }).container;
+      expect(panel(en, "human")?.textContent).toContain(
+        "Bigger team? The plan-team-xl plan, with unlimited operators, is in the Human + AI tab.",
+      );
+      // ...while on the toman page its real price, above every plan of the other tab, does
+      const fa = renderRoute(pricing, "fa", { remotePlans: tomanOnlyHuman }).container;
+      expect(fa.textContent).not.toContain("تیم بزرگ‌تری");
+      // A plan of the other tab without a dollar price is not named on the dollar page
+      const noUsd = { remotePlans: withBigger({ usdMonthly: null }) };
+      expect(panel(renderRoute(pricing, "en", noUsd).container, "human")?.textContent).toContain(
+        "Bigger team? The plan-ai-pro plan is in the Human + AI tab.",
+      );
+    });
+
+    it("switches to the Human + AI tab like a click on it, without a reload", async () => {
+      const { render, fireEvent, screen } = await import("@testing-library/react");
+      window.history.replaceState(null, "", "/pricing?utm=x");
+      const scrollIntoView = vi.fn();
+      Element.prototype.scrollIntoView = scrollIntoView;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => ({ ok: false, json: async () => ({}) })),
+      );
+      // framer-motion's in-view animations need one; jsdom has none
+      vi.stubGlobal(
+        "IntersectionObserver",
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+        },
+      );
+      const settings = structuredClone(DEFAULT_SETTINGS);
+      settings.plans.defaultTab = "human";
+      const { element } = routeElement(pricing, "fa", { remotePlans: withBigger(), settings });
+      const { container } = render(element);
+      try {
+        expect(selectedTab(container)).toBe("pricing-tab-human");
+        fireEvent.click(screen.getByRole("button", { name: "دیدن پلن" }));
+        expect(selectedTab(container)).toBe("pricing-tab-human_ai");
+        expect(panel(container, "human_ai")?.hidden).toBe(false);
+        expect(panel(container, "human")?.hidden).toBe(true);
+        const url = new URL(window.location.href);
+        expect(url.pathname).toBe("/pricing");
+        expect(url.searchParams.get("plans")).toBe("ai");
+        expect(url.searchParams.get("utm")).toBe("x");
+        expect(document.activeElement?.id).toBe("pricing-tab-human_ai");
+        expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      } finally {
+        // @ts-expect-error jsdom has no scrollIntoView of its own
+        delete Element.prototype.scrollIntoView;
+        vi.unstubAllGlobals();
+        window.history.replaceState(null, "", "/");
+      }
+    });
   });
 
   it("translates the tab labels", () => {
