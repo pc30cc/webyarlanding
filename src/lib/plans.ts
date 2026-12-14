@@ -364,6 +364,15 @@ export function planCallLabel(entitlements: Record<string, unknown>): string | n
   return null;
 }
 
+/**
+ * سقف‌های تماس: پلنی که تماس ندارد (planCallLabel null) این ردیف‌ها را در کارت نشان نمی‌دهد و
+ * در جدول مقایسه «—» می‌گیرد، نه «۰» (مالک، ۲۰۲۶-۱۲-۱۴: «وقتی فعال نیست نشون نده»).
+ */
+export const CALL_LIMIT_KEYS: ReadonlySet<string> = new Set([
+  "max_call_minutes_per_month",
+  "max_concurrent_calls",
+]);
+
 /** برچسب فارسی محدودیت‌ها (کلیدهای limits در اپلیکیشن) */
 export const LIMIT_LABELS_FA: Record<string, string> = {
   max_agents: "تعداد اپراتور",
