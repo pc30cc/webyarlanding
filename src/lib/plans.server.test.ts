@@ -10,6 +10,45 @@ import { loadRemotePlans } from "./plans.server";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("plans synced from the app", () => {
+  it("shows calls as one item on the card and one row in the comparison, never three", async () => {
+    const plan = (slug: string, entitlements: Record<string, unknown>) => ({
+      slug,
+      name: slug,
+      sort_order: 1,
+      prices: { IRR: { monthly: 10_000_000, yearly: 100_000_000 } },
+      entitlements,
+      limits: {},
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          plans: [
+            plan("both", { voice_video: true, voice: true, video: true }),
+            plan("voice-only", { voice_video: true, voice: true, video: false }),
+            plan("video-only", { voice_video: true, voice: false, video: true }),
+            plan("channels-off", { voice_video: true, voice: false, video: false }),
+            plan("no-module", { voice_video: false, voice: true, video: true }),
+          ],
+        }),
+      })),
+    );
+    const result = await loadRemotePlans();
+    const calls = (slug: string) =>
+      result?.plans.find((p) => p.slug === slug)?.features.filter((f) => f.includes("تماس")) ?? [];
+    expect(calls("both")).toEqual(["تماس صوتی و تصویری"]);
+    expect(calls("voice-only")).toEqual(["تماس صوتی"]);
+    expect(calls("video-only")).toEqual(["تماس تصویری"]);
+    expect(calls("channels-off")).toEqual([]);
+    expect(calls("no-module")).toEqual([]);
+    const labels = result?.comparison.rows.map((row) => row.label) ?? [];
+    expect(labels).not.toContain("تماس صوتی");
+    expect(labels).not.toContain("تماس تصویری");
+    const callRow = result?.comparison.rows.find((row) => row.label === "تماس صوتی و تصویری");
+    expect(callRow?.values).toEqual([true, true, true, false, false]);
+  });
+
   it("lists only real features, converts USD cents and keeps the billing currency", async () => {
     vi.stubGlobal(
       "fetch",
