@@ -341,6 +341,29 @@ export function planHasFeature(entitlements: Record<string, unknown>, key: strin
   return value === true || (value === undefined && DEFAULT_ON_FEATURE_KEYS.has(key));
 }
 
+/**
+ * تماس‌ها یک قابلیت‌اند: ماژول voice_video با دو کانالش voice و video (در اپلیکیشن کانال‌ها بدون
+ * ماژول کار نمی‌کنند). کارت پلن و جدول مقایسه یک ردیف تماس نشان می‌دهند، مثل کارت‌های پلن خود
+ * اپلیکیشن، نه سه ردیف «تماس تصویری»، «تماس صوتی» و «تماس صوتی و تصویری» (مالک، ۲۰۲۶-۱۲-۱۴).
+ */
+export const CALL_CHANNEL_KEYS: ReadonlySet<string> = new Set(["voice", "video"]);
+
+/**
+ * برچسب تنها ردیف تماس پلن، یا null اگر پلن تماس ندارد: ماژول voice_video خاموش یعنی بدون تماس؛
+ * هر دو کانال روشن «تماس صوتی و تصویری»؛ فقط یکی برچسب همان کانال؛ هر دو خاموش بدون تماس. اگر
+ * API هیچ‌کدام از دو کانال را نفرستد، ماژول به تنهایی «تماس صوتی و تصویری» خوانده می‌شود (رفتار قبلی).
+ */
+export function planCallLabel(entitlements: Record<string, unknown>): string | null {
+  if (!planHasFeature(entitlements, "voice_video")) return null;
+  const voice = entitlements["voice"];
+  const video = entitlements["video"];
+  if (voice === undefined && video === undefined) return FEATURE_LABELS_FA["voice_video"] as string;
+  if (voice === true && video === true) return FEATURE_LABELS_FA["voice_video"] as string;
+  if (voice === true) return FEATURE_LABELS_FA["voice"] as string;
+  if (video === true) return FEATURE_LABELS_FA["video"] as string;
+  return null;
+}
+
 /** برچسب فارسی محدودیت‌ها (کلیدهای limits در اپلیکیشن) */
 export const LIMIT_LABELS_FA: Record<string, string> = {
   max_agents: "تعداد اپراتور",

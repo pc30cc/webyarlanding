@@ -1,4 +1,5 @@
 import {
+  CALL_CHANNEL_KEYS,
   COMPARISON_FEATURE_KEYS,
   COMPARISON_LIMIT_KEYS,
   FEATURE_LABELS_FA,
@@ -9,6 +10,7 @@ import {
   parseAiCredit,
   parsePricingGroup,
   parseSignupTrialDays,
+  planCallLabel,
   planHasFeature,
   type PlansComparison,
   type PricingGroup,
@@ -64,9 +66,15 @@ function normalize(remote: RemotePlan, index: number): PublicPlan {
   const irr = remote.prices?.["IRR"] ?? {};
   const usd = remote.prices?.["USD"] ?? {};
 
-  const features = Object.keys(FEATURE_LABELS_FA)
-    .filter((key) => planHasFeature(entitlements, key))
-    .map((key) => FEATURE_LABELS_FA[key] as string);
+  // voice و video زیر ردیف تماس (voice_video) می‌آیند: یک ردیف، نه سه (planCallLabel).
+  const features = Object.keys(FEATURE_LABELS_FA).flatMap((key) => {
+    if (CALL_CHANNEL_KEYS.has(key)) return [];
+    if (key === "voice_video") {
+      const label = planCallLabel(entitlements);
+      return label ? [label] : [];
+    }
+    return planHasFeature(entitlements, key) ? [FEATURE_LABELS_FA[key] as string] : [];
+  });
 
   const limitRows = Object.keys(LIMIT_LABELS_FA)
     .filter(
@@ -131,11 +139,15 @@ function buildComparison(remotes: RemotePlan[], plans: PublicPlan[]): PlansCompa
 
   const featureKeys = orderedKeys(COMPARISON_FEATURE_KEYS, Object.keys(FEATURE_LABELS_FA));
   for (const key of featureKeys) {
-    if (NOT_OFFERED_FEATURE_KEYS.has(key)) continue;
+    if (NOT_OFFERED_FEATURE_KEYS.has(key) || CALL_CHANNEL_KEYS.has(key)) continue;
     if (!remotes.some((r) => r.entitlements?.[key] !== undefined)) continue;
     rows.push({
       label: FEATURE_LABELS_FA[key] as string,
-      values: remotes.map((r) => planHasFeature(r.entitlements ?? {}, key)),
+      values: remotes.map((r) =>
+        key === "voice_video"
+          ? planCallLabel(r.entitlements ?? {}) !== null
+          : planHasFeature(r.entitlements ?? {}, key),
+      ),
     });
   }
   return { plans: plans.map((p) => p.name), rows };
