@@ -1,5 +1,6 @@
 import {
   CALL_CHANNEL_KEYS,
+  CALL_LIMIT_KEYS,
   COMPARISON_FEATURE_KEYS,
   COMPARISON_LIMIT_KEYS,
   FEATURE_LABELS_FA,
@@ -76,10 +77,13 @@ function normalize(remote: RemotePlan, index: number): PublicPlan {
     return planHasFeature(entitlements, key) ? [FEATURE_LABELS_FA[key] as string] : [];
   });
 
+  const hasCalls = planCallLabel(entitlements) !== null;
   const limitRows = Object.keys(LIMIT_LABELS_FA)
     .filter(
       (key) => !HIDDEN_LIMIT_KEYS.has(key) && limits[key] !== undefined && limits[key] !== null,
     )
+    // سقف تماس فقط برای پلنی که تماس دارد (CALL_LIMIT_KEYS).
+    .filter((key) => hasCalls || !CALL_LIMIT_KEYS.has(key))
     .map((key) => ({
       label: LIMIT_LABELS_FA[key] as string,
       value: limitText(limits[key]),
@@ -131,9 +135,13 @@ function buildComparison(remotes: RemotePlan[], plans: PublicPlan[]): PlansCompa
   for (const key of limitKeys) {
     if (HIDDEN_LIMIT_KEYS.has(key)) continue;
     if (!remotes.some((r) => r.limits?.[key] !== undefined && r.limits?.[key] !== null)) continue;
+    // سقف تماس پلنی که تماس ندارد «—» است؛ اگر هیچ پلنی تماس ندارد، ردیف نشان داده نمی‌شود.
+    const callLimit = CALL_LIMIT_KEYS.has(key);
+    const hasCalls = remotes.map((r) => planCallLabel(r.entitlements ?? {}) !== null);
+    if (callLimit && !hasCalls.some(Boolean)) continue;
     rows.push({
       label: LIMIT_LABELS_FA[key] as string,
-      values: remotes.map((r) => limitText(r.limits?.[key])),
+      values: remotes.map((r, i) => (callLimit && !hasCalls[i] ? "—" : limitText(r.limits?.[key]))),
     });
   }
 

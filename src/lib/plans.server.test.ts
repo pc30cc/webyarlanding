@@ -10,6 +10,67 @@ import { loadRemotePlans } from "./plans.server";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("plans synced from the app", () => {
+  it("shows call limits only for a plan that has calls", async () => {
+    const limits = { max_agents: 10, max_call_minutes_per_month: 0, max_concurrent_calls: 0 };
+    const plan = (slug: string, entitlements: Record<string, unknown>, own = limits) => ({
+      slug,
+      name: slug,
+      sort_order: 1,
+      prices: { IRR: { monthly: 10_000_000, yearly: 100_000_000 } },
+      entitlements,
+      limits: own,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          plans: [
+            plan("pro", { voice_video: false, voice: false, video: false }),
+            plan(
+              "business",
+              { voice_video: true, voice: true, video: true },
+              { max_agents: -1, max_call_minutes_per_month: -1, max_concurrent_calls: -1 },
+            ),
+          ],
+        }),
+      })),
+    );
+    const result = await loadRemotePlans();
+    const labels = (slug: string) =>
+      result?.plans.find((p) => p.slug === slug)?.limits.map((l) => l.label) ?? [];
+    expect(labels("pro")).toEqual(["تعداد اپراتور"]);
+    expect(labels("business")).toEqual(["تعداد اپراتور", "دقیقه تماس ماهانه", "تماس هم‌زمان"]);
+    const row = (label: string) => result?.comparison.rows.find((r) => r.label === label);
+    expect(row("دقیقه تماس ماهانه")?.values).toEqual(["—", "نامحدود"]);
+    expect(row("تماس هم‌زمان")?.values).toEqual(["—", "نامحدود"]);
+  });
+
+  it("drops the call limit rows from the comparison when no plan has calls", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: true,
+        json: async () => ({
+          plans: [
+            {
+              slug: "startup",
+              name: "Startup",
+              sort_order: 1,
+              prices: { IRR: { monthly: 4_000_000, yearly: 40_000_000 } },
+              entitlements: { voice_video: false },
+              limits: { max_agents: 3, max_call_minutes_per_month: 0, max_concurrent_calls: 0 },
+            },
+          ],
+        }),
+      })),
+    );
+    const result = await loadRemotePlans();
+    const labels = result?.comparison.rows.map((r) => r.label) ?? [];
+    expect(labels).not.toContain("دقیقه تماس ماهانه");
+    expect(labels).not.toContain("تماس هم‌زمان");
+  });
+
   it("shows calls as one item on the card and one row in the comparison, never three", async () => {
     const plan = (slug: string, entitlements: Record<string, unknown>) => ({
       slug,
