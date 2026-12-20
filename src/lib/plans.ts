@@ -284,7 +284,9 @@ export const FEATURE_LABELS_FA: Record<string, string> = {
   audit_logs: "گزارش رویدادها",
   sso: "ورود یکپارچه (SSO)",
   white_label: "برچسب سفید",
-  remove_powered_by: "حذف برند وب‌یار از ابزارک",
+  // The app's key (capabilityRegistry): the workspace may switch the widget's
+  // "Powered by" credit off. The older remove_powered_by is deprecated there.
+  widget_powered_by_toggle: "حذف برند وب‌یار از ابزارک",
   custom_branding: "برندسازی اختصاصی",
   priority_support: "پشتیبانی اولویت‌دار",
   email_campaigns: "کمپین ایمیلی",
