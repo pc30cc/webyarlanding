@@ -42,13 +42,13 @@ describe("fallback plans", () => {
     expect(FALLBACK_COMPARISONS.human_ai.plans).toEqual([]);
   });
 
-  it("keep AI off Free, and WhatsApp, Instagram, calls and the store in Pro only", () => {
+  it("keep AI off Free, and brand removal, WhatsApp, Instagram, calls and the store in Pro only", () => {
     const row = (key: string) =>
       FALLBACK_COMPARISON.rows.find((r) => r.label === FEATURE_LABELS_FA[key])?.values;
-    for (const key of ["ai_assistant", "widget_powered_by_toggle"])
-      expect(row(key), key).toEqual([false, true, true]);
+    expect(row("ai_assistant")).toEqual([false, true, true]);
     for (const key of ["telegram", "bale"]) expect(row(key), key).toEqual([true, true, true]);
     for (const key of [
+      "widget_powered_by_toggle",
       "ai_kb_builder",
       "whatsapp",
       "instagram",

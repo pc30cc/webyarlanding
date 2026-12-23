@@ -158,7 +158,7 @@ UPDATE catalog_items SET type=$w$product$w$, category_id=$w$a8fe74ba-91b9-45d4-8
 ## قیمت
 
 مدیریت مخاطبین و ورود و خروجی آن از پلن رشد فعال است.$w$, published=1, updated_at=now() WHERE id='683c2af7-f251-462e-b3f2-d66cd22812b0';
-UPDATE catalog_items SET type=$w$product$w$, category_id=$w$83ced0f3-ca10-4dea-96ef-6e2404e8340b$w$, slug=$w$widget$w$, icon=$w$Palette$w$, title=$w$ابزارک قابل شخصی‌سازی$w$, short_desc=$w$رنگ، لوگو و جای ابزارک با سلیقه شما$w$, bullets_json=$w$["رنگ و لوگوی خودتان", "سمت راست یا چپ صفحه", "نصب با یک خط کد", "حذف نام وب‌یار از پلن رشد"]$w$, sort_order=0, description=$w$## هماهنگ با سایت شما
+UPDATE catalog_items SET type=$w$product$w$, category_id=$w$83ced0f3-ca10-4dea-96ef-6e2404e8340b$w$, slug=$w$widget$w$, icon=$w$Palette$w$, title=$w$ابزارک قابل شخصی‌سازی$w$, short_desc=$w$رنگ، لوگو و جای ابزارک با سلیقه شما$w$, bullets_json=$w$["رنگ و لوگوی خودتان", "سمت راست یا چپ صفحه", "نصب با یک خط کد", "حذف نام وب‌یار در پلن حرفه‌ای"]$w$, sort_order=0, description=$w$## هماهنگ با سایت شما
 
 رنگ، لوگو و پیام خوش‌آمد ابزارک را از پنل تغییر می‌دهید. به برنامه‌نویس نیازی نیست.
 
