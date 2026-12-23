@@ -1,13 +1,15 @@
 import { i18nFromMatches, localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation } from "@/components/site/SiteLanguage";
-import { createFileRoute, Link, notFound } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import ReactMarkdown from "react-markdown";
 import { ArrowRight, Check, ChevronLeft } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
+import { resolvePageLocale } from "@/lib/settings";
 import { getPublicSeoPage } from "@/lib/seo.functions";
 import { getPublicCatalogItem } from "@/lib/catalog.functions";
 import { buildPageMeta, localePrefix, safeJsonLdHtml } from "@/lib/seo-meta";
+import { retiredCatalogPath } from "@/lib/catalog-retired";
 import { getIcon } from "@/lib/icon-registry";
 import { SiteLayout } from "@/components/site/SiteLayout";
 import { ScrollReveal } from "@/components/site/animations";
@@ -21,7 +23,18 @@ export const Route = createFileRoute("/solutions/$slug")({
         data: { path: `/solutions/${params.slug}`, locale: context.urlLocale },
       }),
     ]);
-    if (!result) throw notFound();
+    if (!result) {
+      const list = retiredCatalogPath("solution", params.slug);
+      if (list) {
+        const prefix = localePrefix(settings, resolvePageLocale(settings, context.urlLocale));
+        throw redirect({
+          href: prefix ? `/${prefix}${list}` : list,
+          statusCode: 301,
+          reloadDocument: true,
+        });
+      }
+      throw notFound();
+    }
     return { settings, ...result, seoOverride };
   },
   head: ({ loaderData, params, matches, match }) => {

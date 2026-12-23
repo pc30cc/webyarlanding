@@ -1,7 +1,8 @@
-import { useSiteTranslation, useSitePrefix } from "@/components/site/SiteLanguage";
+import { useSiteLanguage, useSiteTranslation, useSitePrefix } from "@/components/site/SiteLanguage";
 import { appDownloadHref } from "@/lib/apps.functions";
 import { siApple, siGoogleplay, siAndroid } from "simple-icons";
 import { Link } from "@tanstack/react-router";
+import { ShoppingBag } from "lucide-react";
 import type { AppPlatform } from "@/lib/apps.functions";
 
 function SiIcon({ path, className }: { path: string; className?: string | undefined }) {
@@ -46,9 +47,10 @@ export const PLATFORM_META: Record<
   },
   android: {
     label: "اندروید",
-    store: "Google Play",
-    storeTop: "دریافت از",
-    Icon: GooglePlayIcon,
+    // فایل APK مستقیم است، نه گوگل‌پلی؛ برنامه آنجا منتشر نشده
+    store: "Android",
+    storeTop: "دانلود برای",
+    Icon: AndroidIcon,
   },
   windows: {
     label: "ویندوز",
@@ -116,6 +118,32 @@ export function StoreBadge({
       className={`${base} hover:-translate-y-0.5 ${className ?? ""}`}
     >
       {inner}
+    </a>
+  );
+}
+
+/** صفحه‌ی اپ اندروید وب‌یار در کافه‌بازار (مالک، ۲۰۲۶-۱۲-۲۳) */
+export const CAFE_BAZAAR_URL = "https://cafebazaar.ir/app/com.webyar.ai";
+
+/**
+ * دکمه کافه‌بازار کنار دکمه‌ی اندروید؛ فقط در نسخه فارسی سایت، چون کافه‌بازار بازار ایران است.
+ * دکمه‌ی اصلی اندروید (دانلود مستقیم) سر جایش می‌ماند.
+ */
+export function CafeBazaarBadge({ className }: { className?: string | undefined }) {
+  const translateText = useSiteTranslation();
+  if (useSiteLanguage() !== "fa") return null;
+  return (
+    <a
+      href={CAFE_BAZAAR_URL}
+      target="_blank"
+      rel="noopener"
+      className={`inline-flex min-h-[52px] items-center gap-3 rounded-2xl border border-border bg-foreground px-5 py-2 text-background transition-transform hover:-translate-y-0.5 ${className ?? ""}`}
+    >
+      <ShoppingBag className="h-7 w-7 shrink-0" aria-hidden="true" />
+      <span className="flex flex-col items-start leading-tight">
+        <span className="text-[10px] opacity-75">{translateText("دریافت از")}</span>
+        <span className="text-[15px] font-bold">{translateText("کافه‌بازار")}</span>
+      </span>
     </a>
   );
 }

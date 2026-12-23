@@ -71,6 +71,8 @@ vi.mock("@/lib/blog.functions", () => ({
 vi.mock("@/lib/contact.functions", () => ({ submitContactMessage: vi.fn() }));
 vi.mock("@/lib/captcha.functions", () => ({ getCaptchaChallenge: vi.fn() }));
 
+import { CafeBazaarBadge } from "@/components/site/brand-icons";
+import { retiredCatalogPath } from "@/lib/catalog-retired";
 import { Route as Home } from "@/routes/index";
 import { Route as About } from "@/routes/about";
 import { Route as Pricing } from "@/routes/pricing";
@@ -451,9 +453,9 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
   const panel = (container: HTMLElement, group: string) =>
     container.querySelector<HTMLElement>(`#pricing-panel-${group}`);
   const cards = (root: HTMLElement | null | undefined) =>
-    [...(root?.querySelectorAll(".sm\\:grid-cols-3.mb-16 h3") ?? [])].map((h3) => h3.textContent);
+    [...(root?.querySelectorAll(".grid.mb-10 h3") ?? [])].map((h3) => h3.textContent);
   const popular = (container: HTMLElement) =>
-    [...container.querySelectorAll(".sm\\:grid-cols-3.mb-16 h3")]
+    [...container.querySelectorAll(".grid.mb-10 h3")]
       .filter((h3) => h3.closest(".ring-2"))
       .map((h3) => h3.textContent);
   const tableHeads = (root: HTMLElement | null | undefined) =>
@@ -488,7 +490,7 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     expect(text).not.toContain("Contact sales");
     expect(popular(en.container)).toEqual(["Pro"]);
     // Every plan goes to sign-up: none goes to /contact
-    const ctas = [...en.container.querySelectorAll(".sm\\:grid-cols-3.mb-16 a")];
+    const ctas = [...en.container.querySelectorAll(".grid.mb-10 a")];
     expect(ctas).toHaveLength(3);
     for (const a of ctas) expect(a.getAttribute("href")).toBe("https://app.example.test/signup");
     expect(offers(en.html)).toEqual([
@@ -522,11 +524,36 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     expect(cards(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
     expect(tableHeads(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
     const text =
-      (container.querySelector(".sm\\:grid-cols-3.mb-16")?.textContent ?? "") +
+      (container.querySelector(".grid.mb-10")?.textContent ?? "") +
       (container.querySelector("table")?.textContent ?? "");
     expect(text).toContain("تعداد اپراتور");
     for (const word of ["تماس صوتی", "مرکز تماس", "ضبط تماس", "هوش مصنوعی"])
       expect(text).not.toContain(word);
+  });
+});
+
+describe("retired catalog pages", () => {
+  it("sends the removed pages to their list and leaves unknown slugs a 404", () => {
+    for (const slug of ["real-estate", "education", "saas", "services"])
+      expect(retiredCatalogPath("solution", slug)).toBe("/solutions");
+    expect(retiredCatalogPath("product", "api")).toBe("/products");
+    expect(retiredCatalogPath("solution", "api")).toBeNull();
+    expect(retiredCatalogPath("product", "nope")).toBeNull();
+  });
+});
+
+describe("Cafe Bazaar badge", () => {
+  const badge = (locale: "fa" | "en") => {
+    const html = renderToStaticMarkup(
+      <SiteLanguageProvider settings={DEFAULT_SETTINGS} locale={locale}>
+        <CafeBazaarBadge />
+      </SiteLanguageProvider>,
+    );
+    return html.match(/href="([^"]+)"/)?.[1] ?? null;
+  };
+  it("is on the Persian site only", () => {
+    expect(badge("fa")).toBe("https://cafebazaar.ir/app/com.webyar.ai");
+    expect(badge("en")).toBeNull();
   });
 });
 
@@ -613,9 +640,9 @@ describe("pricing tabs: human support and human + AI", () => {
     // Two plans per tab: two centred columns, no empty third column
     for (const group of ["human", "human_ai"]) {
       const grid = panel(container, group)?.firstElementChild;
-      expect(grid?.className).toContain("sm:grid-cols-2");
+      expect(grid?.className).toContain("md:grid-cols-2");
       expect(grid?.className).toContain("mx-auto");
-      expect(grid?.className).not.toContain("sm:grid-cols-3");
+      expect(grid?.className).not.toContain("grid-cols-3");
     }
     // The one-list page without tabs is sized the same way: four plans sit in one row of four
     const allHuman = {
@@ -624,8 +651,8 @@ describe("pricing tabs: human support and human + AI", () => {
     };
     const single = renderRoute(pricing, "fa", { remotePlans: allHuman });
     expect(allHuman.plans).toHaveLength(4);
-    expect(single.container.querySelector(".lg\\:grid-cols-4")).not.toBeNull();
-    expect(single.container.querySelector(".sm\\:grid-cols-3")).toBeNull();
+    expect(single.container.querySelector(".xl\\:grid-cols-4")).not.toBeNull();
+    expect(single.container.querySelector(".lg\\:grid-cols-3")).toBeNull();
   });
 
   it("opens the tab chosen in the admin settings", () => {
@@ -728,8 +755,8 @@ describe("pricing tabs: human support and human + AI", () => {
       },
     };
     for (const [locale, start, contact] of [
-      ["fa", "شروع رایگان", "تماس با فروش"],
-      ["en", "Start free", "Contact sales"],
+      ["fa", "انتخاب این پلن", "تماس با فروش"],
+      ["en", "Choose this plan", "Contact sales"],
     ] as const) {
       const { container } = renderRoute(pricing, locale, { remotePlans: aiPlans, settings });
       const ai = panel(container, "human_ai");
@@ -1044,6 +1071,8 @@ describe("pricing tabs: human support and human + AI", () => {
     const aiRow = (container: HTMLElement, group: string) =>
       [...(panel(container, group)?.querySelectorAll("tbody tr") ?? [])]
         .map((tr) => [...tr.querySelectorAll("td")].map((td) => td.textContent))
+        // a section title is a single cell
+        .filter((cells) => cells.length > 1)
         .find(([label]) => /AI|هوش مصنوعی|Yapay|الذكاء/.test(label ?? ""));
 
     it("shows toman and about N conversations with Persian digits, after the operators", () => {
@@ -1051,7 +1080,7 @@ describe("pricing tabs: human support and human + AI", () => {
       expect(limits(container, "plan-ai-start").slice(0, 3)).toEqual([
         ["تعداد اپراتور", "۲"],
         [AI_LABEL, "۱۵۰٬۰۰۰ تومان (حدود ۳۰۰ گفتگو)"],
-        ["تعداد مخاطب", "۱٬۰۰۰"],
+        ["تعداد دامنه", "۱"],
       ]);
       expect(limits(container, "plan-ai-pro")).toEqual([
         [AI_LABEL, "۵۰۰٬۰۰۰ تومان (حدود ۱٬۰۰۰ گفتگو)"],

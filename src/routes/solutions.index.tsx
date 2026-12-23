@@ -38,9 +38,9 @@ export const Route = createFileRoute("/solutions/")({
       settings: loaderData.settings,
       path: "/solutions",
       override: loaderData.seoOverride,
-      fallbackTitle: "راه‌کارها | راه‌حل وب‌یار برای هر صنعت | وب‌یار",
+      fallbackTitle: "راه‌کارها | فروشگاه، هاستینگ، پشتیبانی و تماس | وب‌یار",
       fallbackDescription:
-        "راه‌کارهای اختصاصی وب‌یار برای فروشگاه‌های اینترنتی، کسب‌وکارهای خدماتی، استارتاپ‌ها، آموزش آنلاین و آژانس‌های املاک.",
+        "وب‌یار در عمل: پاسخ به مشتریان فروشگاه‌های اینترنتی و شرکت‌های هاستینگ، پاسخ‌گویی شبانه‌روزی با هوش مصنوعی، کار تیمی پشتیبانی و تماس از داخل سایت.",
     });
   },
   component: SolutionsPage,
@@ -161,7 +161,7 @@ function SolutionsPage() {
             </h1>
             <p className="mx-auto max-w-2xl text-base leading-[1.9] text-muted-foreground sm:text-lg">
               {translateText(
-                "وب‌یار برای هر صنعت به شکل متفاوتی به کار می‌آید. راه‌کار اختصاصی حوزه فعالیت خودتان را ببینید.",
+                "کاری که وب‌یار همین امروز برای شما انجام می‌دهد؛ بر اساس نوع کسب‌وکار یا نیازتان.",
               )}
             </p>
           </motion.div>

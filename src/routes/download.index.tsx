@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { i18nFromMatches, localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation } from "@/components/site/SiteLanguage";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -21,6 +22,7 @@ import {
 import {
   PLATFORM_META,
   PlatformTile,
+  CafeBazaarBadge,
   StoreBadge,
 } from "@/components/site/brand-icons";
 import {
@@ -157,12 +159,14 @@ function DownloadPage() {
             {(["ios", "android", "mac", "windows"] as const).map((p) => {
               const a = byPlatform(p);
               return a ? (
-                <StoreBadge
-                  key={p}
-                  platform={p}
-                  slug={a.slug}
-                  available={!!a.downloadUrl}
-                />
+                <Fragment key={p}>
+                  <StoreBadge
+                    platform={p}
+                    slug={a.slug}
+                    available={!!a.downloadUrl}
+                  />
+                  {p === "android" && <CafeBazaarBadge />}
+                </Fragment>
               ) : null;
             })}
           </motion.div>

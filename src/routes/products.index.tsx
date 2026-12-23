@@ -44,12 +44,12 @@ export const Route = createFileRoute("/products/")({
       fallbackTitle: `محصولات | ${joinFa("چت زنده", callEnabled && "تماس ویدیویی", "CRM", aiEnabled && "هوش مصنوعی")} | وب‌یار`,
       fallbackDescription: `معرفی کامل محصولات وب‌یار: ${joinFa(
         "چت زنده",
-        callEnabled && "تماس ویدیویی HD",
+        callEnabled && "تماس صوتی و تصویری",
         aiEnabled && "دستیار هوش مصنوعی",
-        "CRM",
-        "اتوماسیون",
-        "ارتباط چندکاناله",
-        "گزارش‌های پیشرفته",
+        "مدیریت مخاطبین",
+        "پیام خودکار",
+        "پیام‌رسان‌ها",
+        "گزارش‌ها",
       )}، همه در یک پلتفرم.`,
     });
   },

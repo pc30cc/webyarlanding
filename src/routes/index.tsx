@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { i18nFromMatches, siteI18n } from "@/lib/site-i18n";
 import { localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation, useLocalizeHref } from "@/components/site/SiteLanguage";
@@ -52,6 +53,7 @@ import {
   SectionHeading,
 } from "@/components/site/magic";
 import {
+  CafeBazaarBadge,
   StoreBadge,
   AppleIcon,
   AndroidIcon,
@@ -1172,13 +1174,15 @@ function AppsShowcase({
           {(["ios", "android", "mac", "windows"] as const).map((p) => {
             const a = find(p);
             return a ? (
-              <StoreBadge
-                key={p}
-                platform={p}
-                slug={a.slug}
-                available={!!a.downloadUrl}
-                toDetails
-              />
+              <Fragment key={p}>
+                <StoreBadge
+                  platform={p}
+                  slug={a.slug}
+                  available={!!a.downloadUrl}
+                  toDetails
+                />
+                {p === "android" && <CafeBazaarBadge />}
+              </Fragment>
             ) : null;
           })}
         </div>

@@ -19,6 +19,7 @@ import { SiteLayout } from "@/components/site/SiteLayout";
 import { AuroraBackdrop } from "@/components/site/magic";
 import {
   PLATFORM_META,
+  CafeBazaarBadge,
   StoreBadge,
   PlatformTile,
 } from "@/components/site/brand-icons";
@@ -181,12 +182,14 @@ function AppPage() {
                 )}
               </div>
             </div>
-            <StoreBadge
-              platform={app.platform}
-              slug={app.slug}
-              available={!!app.downloadUrl}
-              className="self-start sm:self-center"
-            />
+            <div className="flex flex-col gap-3 self-start sm:self-center">
+              <StoreBadge
+                platform={app.platform}
+                slug={app.slug}
+                available={!!app.downloadUrl}
+              />
+              {app.platform === "android" && <CafeBazaarBadge />}
+            </div>
           </div>
         </div>
       </section>

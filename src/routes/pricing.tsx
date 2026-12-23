@@ -1,10 +1,10 @@
 import { i18nFromMatches, localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation, useLocalizeHref } from "@/components/site/SiteLanguage";
 import { LOCALE_INFO, type Locale } from "@/lib/locales";
-import { useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useRef, useState, type KeyboardEvent } from "react";
 import { createFileRoute } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Check, CheckCircle2, Zap, Star, Crown, ChevronLeft, Sparkles, Users } from "lucide-react";
+import { Check, CheckCircle2, ChevronLeft, Minus, Sparkles, Users } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
 import { fetchPublicPlans } from "@/lib/plans.functions";
 import { getVisitorForeign } from "@/lib/visitor-geo.functions";
@@ -31,6 +31,7 @@ import {
   type PublicPlan,
 } from "@/lib/plans";
 import { FALLBACK_COMPARISONS, FALLBACK_PLANS } from "@/lib/plans-fallback";
+import { cardFeatures, cardLimits, comparisonSections } from "@/lib/pricing-display";
 import { useCurrentPlanSlug } from "@/lib/useCurrentPlan";
 import { getPublicSeoPage } from "@/lib/seo.functions";
 import { buildPageMeta, buildBreadcrumbJsonLd, localizedUrl, safeJsonLdHtml } from "@/lib/seo-meta";
@@ -71,7 +72,6 @@ export const Route = createFileRoute("/pricing")({
 
 interface DisplayPlan {
   slug: string;
-  icon: typeof Zap;
   name: string;
   desc: string;
   price: string;
@@ -104,8 +104,6 @@ interface DisplayPlan {
   maxOperators?: number | null | undefined;
 }
 
-const PLAN_ICONS = [Zap, Star, Crown];
-
 // وقتی videoCall.enabled یا aiMarketing.enabled خاموش است، هر آیتم امکانات/محدودیت یا ردیف
 // مقایسه‌ای که به همان موضوع اشاره دارد حذف می‌شود — چه از پلن‌های استاتیک این فایل بیاید، چه از
 // پلن‌های همگام‌شده با اپ (mapRemotePlans)، تا هیچ اشاره‌ای در صفحه باقی نماند.
@@ -119,7 +117,7 @@ const CALL_KEYWORDS = [
   "اشتراک‌گذاری صفحه",
   "ضبط تماس",
 ];
-const AI_KEYWORDS = ["هوش مصنوعی", "دستیار هوشمند", "ایجنت"];
+const AI_KEYWORDS = ["هوش مصنوعی", "دستیار هوشمند", "دانش هوشمند", "ایجنت"];
 function mentionsCall(text: string): boolean {
   return CALL_KEYWORDS.some((k) => text.includes(k));
 }
@@ -135,6 +133,10 @@ function stripMentions(plans: DisplayPlan[], opts: { call: boolean; ai: boolean 
     limits: p.limits.filter((l) => keep(l.label)),
   }));
 }
+
+/** تعداد سقف‌ها و امکاناتی که کارت پیش از «مشاهده همه امکانات» نشان می‌دهد */
+const CARD_LIMITS = 6;
+const CARD_FEATURES = 11;
 
 const faNumber = new Intl.NumberFormat("fa-IR");
 
@@ -222,15 +224,13 @@ function mapRemotePlans(
   period: "monthly" | "yearly",
   locale: Locale,
   usd: boolean,
+  trial = false,
 ): DisplayPlan[] {
   const english = locale === "en";
   // قیمت دلاری در صفحه فارسی (بازدیدکننده خارج از ایران) با ارقام و جداکننده لاتین
   const usdLocale: Locale = LOCALE_INFO[locale].currency === "USD" ? locale : "en";
-  // آیکن کارت بر اساس جایگاه پلن در تب خودش
-  const positions: Record<PricingGroup, number> = { human: 0, human_ai: 0 };
   return remote.map((plan) => {
     const group = parsePricingGroup(plan.group);
-    const index = positions[group]++;
     const monthlyPrice = usd ? plan.usdMonthly : plan.monthly;
     const yearlyPrice = usd ? plan.usdYearly : plan.yearly;
     // null یعنی قیمت اعلام نشده (تماس بگیرید)؛ نباید به ۰ (رایگان) تبدیل شود.
@@ -255,7 +255,6 @@ function mapRemotePlans(
             : `مجموع سالانه ${format(yearlyTotal)} تومان`
           : undefined,
       slug: plan.slug,
-      icon: PLAN_ICONS[Math.min(index, PLAN_ICONS.length - 1)] ?? Star,
       name: english && plan.nameEn ? plan.nameEn : plan.name,
       desc: english && plan.descriptionEn ? plan.descriptionEn : plan.description,
       price: isFree ? "رایگان" : perMonth ? format(perMonth) : "تماس بگیرید",
@@ -278,7 +277,9 @@ function mapRemotePlans(
           : undefined,
       // هر پلن قیمت‌دار همان دکمه بقیه را دارد؛ «تماس با فروش» (و /contact در renderPlans) فقط
       // برای پلنی است که در ارز صفحه قیمت ندارد، هرگز به خاطر اسلاگش.
-      cta: isFree ? "شروع کنید" : contactSales ? "تماس با فروش" : "شروع رایگان",
+      // «شروع رایگان» روی پلن پولی فقط وقتی ثبت‌نام تازه دوره آزمایشی می‌گیرد؛ بدون آن، ثبت‌نام
+      // روی پلن رایگان شروع می‌شود و پلن پولی در پنل فعال می‌شود.
+      cta: contactSales ? "تماس با فروش" : isFree || trial ? "شروع رایگان" : "انتخاب این پلن",
       contactSales,
       popular: plan.popular,
       limits: aiCredit
@@ -308,12 +309,12 @@ function fallbackPlans(period: "monthly" | "yearly", locale: Locale, usd: boolea
  * کلاس‌ها کامل نوشته شده‌اند تا Tailwind آن‌ها را بسازد.
  */
 const PLAN_GRID_CLASSES: Record<number, string> = {
-  1: "mx-auto max-w-sm",
-  2: "mx-auto max-w-3xl sm:grid-cols-2",
-  4: "sm:grid-cols-2 lg:grid-cols-4",
+  1: "max-w-sm",
+  2: "max-w-md md:max-w-3xl md:grid-cols-2",
+  4: "max-w-md md:max-w-none md:grid-cols-2 xl:grid-cols-4",
 };
 function planGridClass(count: number): string {
-  return `mb-16 grid grid-cols-1 gap-5 ${PLAN_GRID_CLASSES[count] ?? "sm:grid-cols-3"}`;
+  return `mx-auto mb-10 grid grid-cols-1 gap-6 ${PLAN_GRID_CLASSES[count] ?? "max-w-md lg:max-w-none lg:grid-cols-3"}`;
 }
 
 function filterComparison(
@@ -362,12 +363,18 @@ function ComparisonCell({ value }: { value: string | boolean }) {
 
   if (typeof value === "boolean") {
     return value ? (
-      <Check className="mx-auto h-4 w-4 text-success" />
+      <span className="mx-auto flex h-6 w-6 items-center justify-center rounded-full bg-success/10">
+        <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+        <span className="sr-only">{translateText("دارد")}</span>
+      </span>
     ) : (
-      <span className="text-muted-foreground">-</span>
+      <span className="text-muted-foreground/60">
+        <Minus className="mx-auto h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">{translateText("ندارد")}</span>
+      </span>
     );
   }
-  return <span>{translateText(value)}</span>;
+  return <span className="font-semibold">{translateText(value)}</span>;
 }
 
 function PricingPage() {
@@ -396,7 +403,16 @@ function PricingPage() {
     ("visitorUsd" in loaderData && loaderData.visitorUsd === true);
   const mentions = { call: callEnabled, ai: aiEnabled };
   const remoteAll = remotePlans
-    ? stripMentions(mapRemotePlans(remotePlans.plans, activePeriod, i18n.locale, usd), mentions)
+    ? stripMentions(
+        mapRemotePlans(
+          remotePlans.plans,
+          activePeriod,
+          i18n.locale,
+          usd,
+          parseSignupTrialDays(remotePlans.signupTrialDays) !== null,
+        ),
+        mentions,
+      )
     : [];
   // پلن‌های پیش‌فرض سایت (با همان دو تب) فقط وقتی اپ هیچ پلنی نفرستاده
   const fromApp = remoteAll.length > 0;
@@ -537,133 +553,148 @@ function PricingPage() {
   ];
 
   // کارت‌ها همیشه به اندازه‌ی تعداد پلن‌ها چیده می‌شوند (چهار پلن: یک ردیف چهارتایی از lg)
-  const renderPlans = (list: DisplayPlan[]) => (
-    <StaggerChildren className={planGridClass(list.length)}>
-      {list.map((plan) => {
-        const state = planCtaState(plan, currentPlan);
-        const isCurrent = state === "current";
-        const isUpgrade = state === "upgrade";
-        // پلن‌های ارزان‌تر و پلن رایگان برای کاربر واردشده قابل انتخاب نیستند
-        const isBlocked = state === "blocked";
-        const ctaLabel = isCurrent
-          ? "پلن فعلی شما"
-          : isBlocked
-            ? "در دسترس نیست"
-            : isUpgrade && !plan.contactSales
-              ? "ارتقاء پلن"
-              : plan.cta;
-        const hiddenCount =
-          Math.max(0, plan.features.length - 5) + Math.max(0, plan.limits.length - 3);
-
-        return (
-          <motion.div
-            key={plan.slug}
-            variants={childVariant}
-            className={`relative flex flex-col rounded-2xl border bg-card p-6 shadow-card transition-transform hover:scale-[1.02] ${plan.popular ? "border-primary ring-2 ring-primary/10" : "border-border"}`}
-          >
-            {plan.popular && (
-              <div className="absolute -top-3 inset-x-0 mx-auto w-fit rounded-full bg-brand px-4 py-1 text-xs font-bold text-primary-foreground">
-                {translateText("پیشنهادی")}
-              </div>
-            )}
-            <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-secondary/50">
-                <plan.icon className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-foreground">{translateText(plan.name)}</h3>
-                <p className="text-[11px] text-muted-foreground">{translateText(plan.desc)}</p>
-              </div>
+  const renderPlans = (list: DisplayPlan[]) => {
+    const listHasAi = list.some((p) => p.features.some(mentionsAi));
+    return (
+      <StaggerChildren className={planGridClass(list.length)}>
+        {list.map((plan, position) => {
+          const state = planCtaState(plan, currentPlan);
+          const isCurrent = state === "current";
+          const isUpgrade = state === "upgrade";
+          // پلن‌های ارزان‌تر و پلن رایگان برای کاربر واردشده قابل انتخاب نیستند
+          const isBlocked = state === "blocked";
+          const ctaLabel = isCurrent
+            ? "پلن فعلی شما"
+            : isBlocked
+              ? "در دسترس نیست"
+              : isUpgrade && !plan.contactSales
+                ? "ارتقاء پلن"
+                : plan.cta;
+          const previous = list[position - 1];
+          const content = cardFeatures(plan.features, previous);
+          const limits = cardLimits(plan.limits);
+          const hiddenCount =
+            Math.max(0, content.features.length - CARD_FEATURES) +
+            Math.max(0, limits.length - CARD_LIMITS);
+          // پلنی که هوش مصنوعی ندارد، کنار پلنی که دارد، این را صریح می‌گوید
+          const lacksAi = listHasAi && !plan.features.some(mentionsAi);
+          const isFree = plan.sortPrice === 0;
+          const cta = isCurrent ? (
+            <div className="flex w-full items-center justify-center gap-1 rounded-xl border border-success/40 bg-success/10 px-4 py-2.5 text-sm font-bold text-success">
+              <CheckCircle2 className="h-3.5 w-3.5" /> {translateText(ctaLabel)}
             </div>
-            <div className="mb-5 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-              <span className="text-2xl font-black text-foreground">
-                {translateText(plan.price)}
-              </span>
-              {plan.unit && (
-                <span className="text-xs text-muted-foreground">{translateText(plan.unit)}</span>
+          ) : isBlocked ? (
+            <button
+              type="button"
+              disabled
+              aria-disabled="true"
+              className="flex w-full cursor-not-allowed items-center justify-center gap-1 rounded-xl border border-border bg-secondary/40 px-4 py-2.5 text-sm font-bold text-muted-foreground opacity-70"
+            >
+              {translateText(ctaLabel)}
+            </button>
+          ) : (
+            <a
+              href={localizeHref(
+                plan.contactSales
+                  ? "/contact"
+                  : isUpgrade
+                    ? settings.auth.panelUrl || settings.auth.signupUrl || "/contact"
+                    : settings.auth.signupUrl || "/contact",
               )}
-            </div>
-            {plan.note && (
-              <p className="-mt-3 mb-5 text-[11px] text-muted-foreground">
-                {translateText(plan.note)}
+              className={`flex w-full items-center justify-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
+                isUpgrade || (plan.popular && !currentPlan)
+                  ? "bg-brand text-primary-foreground"
+                  : "border border-border text-foreground hover:bg-secondary"
+              }`}
+            >
+              {translateText(ctaLabel)} <ChevronLeft className="h-3.5 w-3.5" />
+            </a>
+          );
+
+          return (
+            <motion.div
+              key={plan.slug}
+              variants={childVariant}
+              className={`relative flex flex-col rounded-2xl border bg-card p-6 shadow-card sm:p-7 ${plan.popular ? "border-primary ring-2 ring-primary/20" : "border-border"}`}
+            >
+              {plan.popular && (
+                <div className="absolute -top-3.5 inset-x-0 mx-auto w-fit rounded-full bg-brand px-4 py-1 text-xs font-bold text-primary-foreground">
+                  {translateText("پیشنهادی")}
+                </div>
+              )}
+              <h3 className="text-xl font-extrabold text-foreground">{translateText(plan.name)}</h3>
+              <p className="mt-1.5 text-start text-sm leading-7 text-muted-foreground lg:min-h-14">
+                {(callEnabled || !mentionsCall(plan.desc)) && (aiEnabled || !mentionsAi(plan.desc))
+                  ? translateText(plan.desc)
+                  : null}
               </p>
-            )}
-            {plan.limits.length > 0 && (
-              <div className="mb-5 rounded-xl border border-border/60 bg-secondary/30 p-3">
-                <p className="mb-2 text-[11px] font-bold text-foreground">
-                  {translateText("محدودیت‌ها و سقف‌ها")}
-                </p>
-                <ul className="space-y-1.5">
-                  {(expanded ? plan.limits : plan.limits.slice(0, 3)).map((l) => (
-                    <li
-                      key={l.label}
-                      className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground"
-                    >
-                      <span>{translateText(l.label)}</span>
-                      <span className="text-end font-bold text-foreground">
+              <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
+                <span className="text-4xl font-black tracking-tight text-foreground">
+                  {translateText(isFree ? (usd ? "$0" : "۰ تومان") : plan.price)}
+                </span>
+                <span className="text-sm text-muted-foreground">
+                  {translateText(isFree ? "برای همیشه" : plan.unit)}
+                </span>
+              </div>
+              {plan.note && (
+                <p className="mt-1 text-xs text-muted-foreground">{translateText(plan.note)}</p>
+              )}
+              <div className="mt-5">{cta}</div>
+              {limits.length > 0 && (
+                <ul className="mt-6 space-y-3 border-t border-border pt-5">
+                  {(expanded ? limits : limits.slice(0, CARD_LIMITS)).map((l) => (
+                    <li key={l.label} className="flex items-baseline justify-between gap-3 text-sm">
+                      <span className="text-muted-foreground">{translateText(l.label)}</span>
+                      <span className="shrink-0 text-end font-bold text-foreground">
                         {translateText(l.value)}
                       </span>
                     </li>
                   ))}
                 </ul>
-              </div>
-            )}
-            <p className="mb-2 text-[11px] font-bold text-foreground">{translateText("امکانات")}</p>
-            <ul className="mb-3 space-y-2">
-              {(expanded ? plan.features : plan.features.slice(0, 5)).map((f) => (
-                <li key={f} className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-success" />
-                  {translateText(f)}
-                </li>
-              ))}
-            </ul>
-            <div className="mb-6 grow">
+              )}
+              {(content.features.length > 0 || lacksAi) && (
+                <div className="mt-5 border-t border-border pt-5">
+                  <p className="mb-3 text-sm font-bold text-foreground">
+                    {translateText(content.includes ?? "امکانات")}
+                    {content.includes ? translateText("، به‌علاوه:") : null}
+                  </p>
+                  <ul className="space-y-3">
+                    {(expanded ? content.features : content.features.slice(0, CARD_FEATURES)).map(
+                      (f) => (
+                        <li key={f} className="flex items-start gap-2.5 text-sm text-foreground">
+                          <Check
+                            className="mt-0.5 h-4 w-4 shrink-0 text-success"
+                            aria-hidden="true"
+                          />
+                          {translateText(f)}
+                        </li>
+                      ),
+                    )}
+                    {lacksAi && (
+                      <li className="flex items-start gap-2.5 text-sm text-muted-foreground">
+                        <Minus className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                        {translateText("بدون هوش مصنوعی")}
+                      </li>
+                    )}
+                  </ul>
+                </div>
+              )}
               {hiddenCount > 0 && (
                 <button
                   type="button"
                   onClick={() => setExpanded((v) => !v)}
-                  className="text-xs font-bold text-primary hover:underline"
+                  aria-expanded={expanded}
+                  className="mt-4 w-fit text-sm font-bold text-primary hover:underline"
                 >
                   {translateText(expanded ? "نمایش کمتر" : "مشاهده همه امکانات")}
                 </button>
               )}
-            </div>
-            {isCurrent ? (
-              <div className="flex w-full items-center justify-center gap-1 rounded-xl border border-success/40 bg-success/10 px-4 py-2.5 text-sm font-bold text-success">
-                <CheckCircle2 className="h-3.5 w-3.5" /> {translateText(ctaLabel)}
-              </div>
-            ) : isBlocked ? (
-              <button
-                type="button"
-                disabled
-                aria-disabled="true"
-                className="flex w-full cursor-not-allowed items-center justify-center gap-1 rounded-xl border border-border bg-secondary/40 px-4 py-2.5 text-sm font-bold text-muted-foreground opacity-70"
-              >
-                {translateText(ctaLabel)}
-              </button>
-            ) : (
-              <a
-                href={localizeHref(
-                  plan.contactSales
-                    ? "/contact"
-                    : isUpgrade
-                      ? settings.auth.panelUrl || settings.auth.signupUrl || "/contact"
-                      : settings.auth.signupUrl || "/contact",
-                )}
-                className={`flex w-full items-center justify-center gap-1 rounded-xl px-4 py-2.5 text-sm font-bold transition-colors ${
-                  isUpgrade || (plan.popular && !currentPlan)
-                    ? "bg-brand text-primary-foreground"
-                    : "border border-border text-foreground hover:bg-secondary"
-                }`}
-              >
-                {translateText(ctaLabel)} <ChevronLeft className="h-3.5 w-3.5" />
-              </a>
-            )}
-          </motion.div>
-        );
-      })}
-    </StaggerChildren>
-  );
+            </motion.div>
+          );
+        })}
+      </StaggerChildren>
+    );
+  };
 
   const signupHref = localizeHref(settings.auth.signupUrl || "/contact");
 
@@ -720,27 +751,31 @@ function PricingPage() {
       </div>
     ) : null;
 
-  const renderComparison = (table: PlansComparison) =>
-    table.rows.length === 0 || table.plans.length === 0 ? null : (
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-      >
-        <h2 className="mb-6 text-center text-xl font-bold text-foreground">
+  const renderComparison = (table: PlansComparison, list: DisplayPlan[]) => {
+    const sections = comparisonSections(table);
+    if (sections.length === 0 || table.plans.length === 0) return null;
+    const popular = table.plans.map((_, i) => list[i]?.popular === true);
+    return (
+      <section aria-labelledby="pricing-comparison-title" className="mt-16">
+        <h2
+          id="pricing-comparison-title"
+          className="mb-8 text-center text-2xl font-extrabold text-foreground sm:text-3xl"
+        >
           {translateText("مقایسه امکانات")}
         </h2>
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[560px] text-sm">
+        <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-card">
+          <table
+            className={`w-full table-fixed text-xs sm:text-sm ${table.plans.length > 3 ? "min-w-[640px]" : ""}`}
+          >
             <thead>
-              <tr className="border-b border-border bg-secondary/30">
-                <th className="px-5 py-3 text-start text-xs font-semibold text-foreground">
+              <tr className="border-b border-border">
+                <th className="w-[34%] px-3 py-5 text-start font-semibold text-muted-foreground sm:px-6">
                   {translateText("امکانات")}
                 </th>
-                {table.plans.map((name) => (
+                {table.plans.map((name, i) => (
                   <th
                     key={name}
-                    className="px-5 py-3 text-center text-xs font-semibold text-foreground"
+                    className={`px-1.5 py-5 text-center text-sm sm:px-3 sm:text-base font-extrabold ${popular[i] ? "bg-primary/5 text-primary" : "text-foreground"}`}
                   >
                     {translateText(name)}
                   </th>
@@ -748,21 +783,43 @@ function PricingPage() {
               </tr>
             </thead>
             <tbody>
-              {table.rows.map((row) => (
-                <tr key={row.label} className="border-b border-border/50 last:border-0">
-                  <td className="px-5 py-3 text-muted-foreground">{translateText(row.label)}</td>
-                  {row.values.map((value, i) => (
-                    <td key={i} className="px-5 py-3 text-center text-foreground">
-                      <ComparisonCell value={value} />
-                    </td>
+              {sections.map((section) => (
+                <Fragment key={section.title}>
+                  {sections.length > 1 && (
+                    <tr className="border-b border-border bg-secondary/50">
+                      <td
+                        colSpan={table.plans.length + 1}
+                        className="px-3 py-3 text-sm font-bold text-foreground sm:px-6"
+                      >
+                        {translateText(section.title)}
+                      </td>
+                    </tr>
+                  )}
+                  {section.rows.map((row) => (
+                    <tr key={row.label} className="border-b border-border/60 last:border-0">
+                      <td className="px-3 py-3.5 text-foreground sm:px-6">
+                        {translateText(row.label)}
+                      </td>
+                      {row.values.map((value, i) => (
+                        <td
+                          key={i}
+                          className={`px-1.5 py-3.5 text-center sm:px-3 text-foreground ${popular[i] ? "bg-primary/5" : ""}`}
+                        >
+                          <ComparisonCell value={value} />
+                        </td>
+                      ))}
+                    </tr>
                   ))}
-                </tr>
+                </Fragment>
               ))}
             </tbody>
           </table>
         </div>
-      </motion.div>
+      </section>
     );
+  };
+
+  const hasFreePlan = plans.some((p) => p.sortPrice === 0);
 
   return (
     <SiteLayout settings={settings}>
@@ -777,10 +834,14 @@ function PricingPage() {
           className="mb-10 text-center"
         >
           <h1 className="mb-4 text-3xl font-extrabold text-foreground sm:text-5xl">
-            {translateText("امکانات و قیمت‌گذاری")}
+            {translateText("قیمت‌گذاری ساده و شفاف")}
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-[1.9] text-muted-foreground">
-            {translateText(pricingIntro(callEnabled, aiEnabled, i18n.locale === "en"))}
+            {translateText(
+              hasFreePlan
+                ? "چت سایت برای همیشه رایگان است. هر وقت نیازتان بزرگ‌تر شد، پلن را ارتقا دهید."
+                : pricingIntro(callEnabled, aiEnabled, i18n.locale === "en"),
+            )}
           </p>
         </motion.div>
 
@@ -869,7 +930,10 @@ function PricingPage() {
                   {renderPlans(plans.filter((p) => p.group === group))}
                   {group === "human" && renderBiggerTeam()}
                   {table.rows.length
-                    ? renderComparison(filterComparison(withGroupAiCredit(table, group), mentions))
+                    ? renderComparison(
+                        filterComparison(withGroupAiCredit(table, group), mentions),
+                        plans.filter((p) => p.group === group),
+                      )
                     : null}
                 </div>
               );
@@ -879,7 +943,14 @@ function PricingPage() {
           <>
             {renderTrialBanner()}
             {renderPlans(plans)}
-            {renderComparison(comparison)}
+            {hasFreePlan && !currentPlan && (
+              <p className="text-center text-sm leading-7 text-muted-foreground">
+                {translateText(
+                  "ثبت‌نام رایگان است و کارت بانکی نمی‌خواهد. پلن پولی را هر وقت خواستید از پنل فعال کنید.",
+                )}
+              </p>
+            )}
+            {renderComparison(comparison, plans)}
           </>
         )}
       </div>
