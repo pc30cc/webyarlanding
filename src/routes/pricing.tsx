@@ -623,17 +623,17 @@ function PricingPage() {
                 </div>
               )}
               <h3 className="text-xl font-extrabold text-foreground">{translateText(plan.name)}</h3>
-              <p className="mt-1.5 text-start text-sm leading-7 text-muted-foreground lg:min-h-14">
+              <p className="mt-1.5 text-start! text-sm leading-7 text-muted-foreground lg:min-h-14">
                 {(callEnabled || !mentionsCall(plan.desc)) && (aiEnabled || !mentionsAi(plan.desc))
                   ? translateText(plan.desc)
                   : null}
               </p>
               <div className="mt-4 flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className="text-4xl font-black tracking-tight text-foreground">
-                  {translateText(isFree ? (usd ? "$0" : "۰ تومان") : plan.price)}
+                  {translateText(isFree ? (usd ? "$0" : "بدون هزینه") : plan.price)}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  {translateText(isFree ? "برای همیشه" : plan.unit)}
+                  {translateText(isFree ? (usd ? "برای همیشه" : "") : plan.unit)}
                 </span>
               </div>
               {plan.note && (
