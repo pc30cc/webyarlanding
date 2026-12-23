@@ -26,10 +26,10 @@ describe("fallback plans", () => {
     ]);
     expect(FALLBACK_PLANS.filter((p) => p.popular).map((p) => p.slug)).toEqual(["pro-ai"]);
     expect(FALLBACK_PLANS.filter((p) => p.isFree).map((p) => p.slug)).toEqual(["free"]);
-    expect(FALLBACK_PLANS.map((p) => p.maxOperators)).toEqual([2, 5, 15]);
+    expect(FALLBACK_PLANS.map((p) => p.maxOperators)).toEqual([2, 10, 15]);
     const limit = (label: string) =>
       FALLBACK_PLANS.map((p) => p.limits.find((l) => l.label === label)?.value);
-    expect(limit("تعداد اپراتور")).toEqual(["۲", "۵", "۱۵"]);
+    expect(limit("تعداد اپراتور")).toEqual(["۲", "۱۰", "۱۵"]);
     expect(limit("گفتگوی ماهانه")).toEqual(["۱٬۰۰۰", "۵٬۰۰۰", "نامحدود"]);
     expect(limit("تعداد دامنه")).toEqual(["۱", "۱", "۵"]);
     // ترتیب قیمت برای دکمه‌های «ارتقاء» / «در دسترس نیست»

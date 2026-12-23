@@ -108,7 +108,7 @@ const SPECS: FallbackPlanSpec[] = [
     popular: false,
     group: "human",
     limits: {
-      max_agents: 5,
+      max_agents: 10,
       max_conversations: 5_000,
       max_contacts: 5_000,
       max_widget_domains: 1,
