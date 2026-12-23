@@ -2,7 +2,7 @@ import { i18nFromMatches, localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation, useLocalizeHref } from "@/components/site/SiteLanguage";
 import { LOCALE_INFO, type Locale } from "@/lib/locales";
 import { Fragment, useRef, useState, type KeyboardEvent } from "react";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
 import { Check, CheckCircle2, ChevronLeft, Minus, Sparkles, Users } from "lucide-react";
 import { fetchSettings } from "@/lib/settings.functions";
@@ -31,6 +31,8 @@ import {
   type PublicPlan,
 } from "@/lib/plans";
 import { FALLBACK_COMPARISONS, FALLBACK_PLANS } from "@/lib/plans-fallback";
+import { getPublicApps } from "@/lib/apps.functions";
+import { PLATFORM_META } from "@/components/site/brand-icons";
 import { cardFeatures, cardLimits, comparisonSections } from "@/lib/pricing-display";
 import { useCurrentPlanSlug } from "@/lib/useCurrentPlan";
 import { getPublicSeoPage } from "@/lib/seo.functions";
@@ -45,16 +47,18 @@ export const Route = createFileRoute("/pricing")({
     return value === "human" || value === "ai" ? { plans: value } : {};
   },
   loader: async ({ context }) => {
-    const [settings, seoOverride, remotePlans] = await Promise.all([
+    const [settings, seoOverride, remotePlans, apps] = await Promise.all([
       fetchSettings(),
       getPublicSeoPage({ data: { path: "/pricing", locale: context.urlLocale } }),
       fetchPublicPlans(),
+      // آیکون برنامه‌ها فقط تزئین کارت است؛ خطایش نباید صفحه قیمت را بیندازد
+      getPublicApps({ data: { locale: context.urlLocale } }).catch(() => []),
     ]);
     // قیمت دلاری برای بازدیدکننده خارج از ایران (فقط وقتی گزینه‌اش روشن است؛ در غیر این
     // صورت داده‌های صفحه دقیقاً مثل قبل است)
     if (settings.plans?.usdForForeignVisitors === true && (await getVisitorForeign()))
-      return { settings, seoOverride, remotePlans, visitorUsd: true as const };
-    return { settings, seoOverride, remotePlans };
+      return { settings, seoOverride, remotePlans, apps, visitorUsd: true as const };
+    return { settings, seoOverride, remotePlans, apps };
   },
   head: ({ loaderData, matches, match }) => {
     if (!loaderData) return {};
@@ -384,6 +388,10 @@ function PricingPage() {
   const loaderData = Route.useLoaderData();
   const search = Route.useSearch();
   const { settings, remotePlans } = loaderData;
+  // فقط برنامه‌هایی که همین حالا قابل دانلودند؛ آیفون با ثبت لینکش در پنل خودش اضافه می‌شود
+  const appPlatforms = (["ios", "android", "windows", "mac"] as const).filter((platform) =>
+    loaderData.apps?.some((app) => app.platform === platform && app.downloadUrl),
+  );
   const i18n = useSiteI18n();
   const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
   // نمایش همه امکانات برای همه پلن‌ها به‌صورت هم‌زمان تا ارتفاع کارت‌ها هماهنگ بماند
@@ -688,6 +696,30 @@ function PricingPage() {
                 >
                   {translateText(expanded ? "نمایش کمتر" : "مشاهده همه امکانات")}
                 </button>
+              )}
+              {appPlatforms.length > 0 && (
+                <div className="mt-auto pt-6">
+                  <div className="border-t border-border pt-5">
+                    <p className="mb-3 text-sm font-bold text-foreground">
+                      {translateText("اپلیکیشن‌ها")}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {appPlatforms.map((platform) => {
+                        const { Icon, label } = PLATFORM_META[platform];
+                        return (
+                          <Link
+                            key={platform}
+                            to="/download"
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
+                          >
+                            <Icon className="h-4 w-4" />
+                            {translateText(label)}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               )}
             </motion.div>
           );

@@ -45,10 +45,18 @@ describe("fallback plans", () => {
   it("keep AI off Free, and WhatsApp, Instagram, calls and the store in Pro only", () => {
     const row = (key: string) =>
       FALLBACK_COMPARISON.rows.find((r) => r.label === FEATURE_LABELS_FA[key])?.values;
-    for (const key of ["ai_assistant", "ai_kb_builder", "widget_powered_by_toggle"])
+    for (const key of ["ai_assistant", "widget_powered_by_toggle"])
       expect(row(key), key).toEqual([false, true, true]);
     for (const key of ["telegram", "bale"]) expect(row(key), key).toEqual([true, true, true]);
-    for (const key of ["whatsapp", "instagram", "voice_video", "call_center", "commerce", "seo"])
+    for (const key of [
+      "ai_kb_builder",
+      "whatsapp",
+      "instagram",
+      "voice_video",
+      "call_center",
+      "commerce",
+      "seo",
+    ])
       expect(row(key), key).toEqual([false, false, true]);
     expect(FALLBACK_PLANS.map((p) => p.features[0])).toEqual([
       FEATURE_LABELS_FA["chat"],

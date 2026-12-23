@@ -52,8 +52,6 @@ const FREE_FEATURES = ["chat", "chat_widget", "telegram", "bale", "knowledge_bas
 
 const GROWTH_FEATURES = [
   "ai_assistant",
-  "ai_operator_assist",
-  "ai_kb_builder",
   "widget_powered_by_toggle",
   "contacts",
   "visitor_tracking",
@@ -65,6 +63,8 @@ const GROWTH_FEATURES = [
 ];
 
 const PRO_FEATURES = [
+  "ai_operator_assist",
+  "ai_kb_builder",
   "voice_video",
   "call_center",
   "call_recording",

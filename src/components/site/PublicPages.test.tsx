@@ -532,6 +532,26 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
   });
 });
 
+describe("app icons on the pricing cards", () => {
+  it("shows every downloadable app on every plan, and none without a link", () => {
+    const pricing = routes.find(([path]) => path === "/pricing")!;
+    const apps = [
+      { platform: "ios", downloadUrl: "" },
+      { platform: "android", downloadUrl: "https://app.example.test/a.apk" },
+      { platform: "mac", downloadUrl: "https://app.example.test/a.dmg" },
+    ];
+    const { container } = renderRoute(pricing, "fa", { apps });
+    const cards = [...container.querySelectorAll(".grid.mb-10 h3")].map(
+      (h3) => h3.closest(".rounded-2xl")!.textContent ?? "",
+    );
+    expect(cards).toHaveLength(3);
+    for (const text of cards) {
+      expect(text).toContain("اپلیکیشن‌هااندرویدمک");
+      expect(text).not.toContain("آیفون");
+    }
+  });
+});
+
 describe("retired catalog pages", () => {
   it("sends the removed pages to their list and leaves unknown slugs a 404", () => {
     for (const slug of ["real-estate", "education", "saas", "services"])
