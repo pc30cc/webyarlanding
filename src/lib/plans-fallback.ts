@@ -91,7 +91,7 @@ const SPECS: FallbackPlanSpec[] = [
     limits: {
       max_agents: 2,
       max_conversations: 1_000,
-      max_contacts: 100,
+      max_contacts: 1_000,
       max_widget_domains: 1,
       storage_mb: 100,
     },
@@ -110,7 +110,7 @@ const SPECS: FallbackPlanSpec[] = [
     limits: {
       max_agents: 5,
       max_conversations: 5_000,
-      max_contacts: 10_000,
+      max_contacts: 5_000,
       max_widget_domains: 1,
       storage_mb: 5_120,
     },
