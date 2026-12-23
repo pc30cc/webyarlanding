@@ -229,7 +229,7 @@ UPDATE catalog_items SET type=$w$product$w$, category_id=$w$a8fe74ba-91b9-45d4-8
 
 ## آمار سایت
 
-بازدیدکننده‌ها از کجا آمده‌اند، کدام صفحه‌ها را دیده‌اند و با چه دستگاهی. آمار سایت از پلن رشد فعال است.$w$, published=1, updated_at=now() WHERE id='2f19b57e-895a-4d73-b9e7-9ad22e7cb4ba';
+بازدیدکننده‌ها از کجا آمده‌اند، کدام صفحه‌ها را دیده‌اند و با چه دستگاهی. آمار سایت در پلن حرفه‌ای است.$w$, published=1, updated_at=now() WHERE id='2f19b57e-895a-4d73-b9e7-9ad22e7cb4ba';
 UPDATE catalog_items SET type=$w$product$w$, category_id=$w$83ced0f3-ca10-4dea-96ef-6e2404e8340b$w$, slug=$w$store-integrations$w$, icon=$w$ShoppingCart$w$, title=$w$اتصال به فروشگاه و WHMCS$w$, short_desc=$w$ووکامرس، اوپن‌کارت و WHMCS$w$, bullets_json=$w$["افزونه آماده ووکامرس", "افزونه آماده اوپن‌کارت", "افزونه آماده WHMCS", "پاسخ هوش مصنوعی از اطلاعات فروشگاه"]$w$, sort_order=1, description=$w$## بدون برنامه‌نویسی
 
 افزونه را نصب می‌کنید و فروشگاه را به وب‌یار وصل می‌کنید.

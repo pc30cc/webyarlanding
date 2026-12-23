@@ -58,7 +58,6 @@ const GROWTH_FEATURES = [
   "inbox_team_chat",
   "contact_import",
   "contact_export",
-  "web_analytics",
   ...FREE_FEATURES,
 ];
 
@@ -74,6 +73,7 @@ const PRO_FEATURES = [
   "seo",
   "brand_radar",
   "email_inbox",
+  "web_analytics",
   ...GROWTH_FEATURES,
 ];
 
