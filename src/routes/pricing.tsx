@@ -834,12 +834,14 @@ function PricingPage() {
           className="mb-10 text-center"
         >
           <h1 className="mb-4 text-3xl font-extrabold text-foreground sm:text-5xl">
-            {translateText("قیمت‌گذاری ساده و شفاف")}
+            {translateText(
+              hasFreePlan ? "رایگان شروع کنید، هر وقت خواستید ارتقا دهید" : "امکانات و قیمت‌گذاری",
+            )}
           </h1>
           <p className="mx-auto max-w-2xl text-base leading-[1.9] text-muted-foreground">
             {translateText(
               hasFreePlan
-                ? "چت سایت برای همیشه رایگان است. هر وقت نیازتان بزرگ‌تر شد، پلن را ارتقا دهید."
+                ? "چت آنلاین را همین امروز روی سایتتان بگذارید و به مشتری‌هایتان جواب بدهید. اگر امکانات بیشتری لازم داشتید، پلن بالاتر را انتخاب کنید."
                 : pricingIntro(callEnabled, aiEnabled, i18n.locale === "en"),
             )}
           </p>
