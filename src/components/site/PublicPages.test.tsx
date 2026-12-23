@@ -490,7 +490,7 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     expect(text).not.toContain("Contact sales");
     expect(popular(en.container)).toEqual(["Pro"]);
     // Every plan goes to sign-up: none goes to /contact
-    const ctas = [...en.container.querySelectorAll(".grid.mb-10 a")];
+    const ctas = [...en.container.querySelectorAll('.grid.mb-10 a:not([href*="/download/"])')];
     expect(ctas).toHaveLength(3);
     for (const a of ctas) expect(a.getAttribute("href")).toBe("https://app.example.test/signup");
     expect(offers(en.html)).toEqual([
@@ -533,21 +533,25 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
 });
 
 describe("app icons on the pricing cards", () => {
-  it("shows every downloadable app on every plan, and none without a link", () => {
+  it("links every listed app to its own page, on every plan", () => {
     const pricing = routes.find(([path]) => path === "/pricing")!;
     const apps = [
-      { platform: "ios", downloadUrl: "" },
-      { platform: "android", downloadUrl: "https://app.example.test/a.apk" },
-      { platform: "mac", downloadUrl: "https://app.example.test/a.dmg" },
+      { platform: "ios", slug: "webyar-ios", downloadUrl: "" },
+      {
+        platform: "android",
+        slug: "webyar-android",
+        downloadUrl: "https://app.example.test/a.apk",
+      },
+      { platform: "mac", slug: "webyar-mac", downloadUrl: "https://app.example.test/a.dmg" },
     ];
     const { container } = renderRoute(pricing, "fa", { apps });
     const cards = [...container.querySelectorAll(".grid.mb-10 h3")].map(
       (h3) => h3.closest(".rounded-2xl")!.textContent ?? "",
     );
     expect(cards).toHaveLength(3);
+    expect(container.querySelectorAll('.grid.mb-10 a[href*="/download/"]')).toHaveLength(9);
     for (const text of cards) {
-      expect(text).toContain("اپلیکیشن‌هااندرویدمک");
-      expect(text).not.toContain("آیفون");
+      expect(text).toContain("اپلیکیشن‌هاآیفوناندرویدمک");
     }
   });
 });

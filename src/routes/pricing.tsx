@@ -388,9 +388,9 @@ function PricingPage() {
   const loaderData = Route.useLoaderData();
   const search = Route.useSearch();
   const { settings, remotePlans } = loaderData;
-  // فقط برنامه‌هایی که همین حالا قابل دانلودند؛ آیفون با ثبت لینکش در پنل خودش اضافه می‌شود
-  const appPlatforms = (["ios", "android", "windows", "mac"] as const).filter((platform) =>
-    loaderData.apps?.some((app) => app.platform === platform && app.downloadUrl),
+  // هر برنامه‌ای که در پنل فعال است، با لینک صفحه‌ی خودش؛ برنامه‌ی بدون لینک دانلود آنجا «به‌زودی» است
+  const cardApps = (["ios", "android", "windows", "mac"] as const).flatMap(
+    (platform) => loaderData.apps?.find((app) => app.platform === platform) ?? [],
   );
   const i18n = useSiteI18n();
   const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
@@ -697,19 +697,20 @@ function PricingPage() {
                   {translateText(expanded ? "نمایش کمتر" : "مشاهده همه امکانات")}
                 </button>
               )}
-              {appPlatforms.length > 0 && (
+              {cardApps.length > 0 && (
                 <div className="mt-auto pt-6">
                   <div className="border-t border-border pt-5">
                     <p className="mb-3 text-sm font-bold text-foreground">
                       {translateText("اپلیکیشن‌ها")}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                      {appPlatforms.map((platform) => {
+                      {cardApps.map(({ platform, slug }) => {
                         const { Icon, label } = PLATFORM_META[platform];
                         return (
                           <Link
                             key={platform}
-                            to="/download"
+                            to="/download/$slug"
+                            params={{ slug }}
                             className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/40"
                           >
                             <Icon className="h-4 w-4" />
