@@ -8,16 +8,14 @@ import {
 } from "./plans";
 
 /**
- * پلن‌های پیش‌فرض سایت، فقط وقتی API پلن‌های اپلیکیشن در دسترس نیست. همان شش پلن عمومی اپ
- * (تصمیم مالک، ۲۰۲۶-۱۲-۰۲: ترتیب، تب، نام، قیمت و سقف‌های کلیدی) تا صفحه قیمت‌گذاری در نبود API
- * همان دو تب و همان کارت‌ها را نشان دهد: سه پلن «پشتیبانی انسانی» (startup، pro، business) و سه
- * پلن «انسان + هوش مصنوعی» (startup-ai، pro-ai، business-ai). پلن رایگان (free) در اپ پنهان است و
- * فقط پلن پشتیبان است، پس اینجا هم نیست. هیچ رفتاری (دکمه، مقصد، آیکن، نشان یا راهنمای «تیم
- * بزرگ‌تر») به اسلاگ بسته نیست.
+ * پلن‌های پیش‌فرض سایت، فقط وقتی API پلن‌های اپلیکیشن در دسترس نیست. همان سه پلن عمومی اپ
+ * (تصمیم مالک، ۲۰۲۶-۱۲-۲۳): رایگان (free، بدون هوش مصنوعی)، رشد (startup-ai) و حرفه‌ای (pro-ai)،
+ * همه در یک فهرست بدون تب. تلگرام و بله در هر سه پلن‌اند، واتس‌اپ و
+ * اینستاگرام فقط در حرفه‌ای. هیچ رفتاری (دکمه، مقصد، آیکن یا نشان)
+ * به اسلاگ بسته نیست.
  * قیمت سالانه ۱۰ برابر ماهانه است. امکانات فقط با کلیدهای FEATURE_LABELS_FA نوشته می‌شوند تا
  * برچسب‌ها با پلن‌های همگام‌شده یکی باشد و قابلیتی که اپ ندارد (NOT_OFFERED_FEATURE_KEYS)
- * تبلیغ نشود؛ پلن‌های «+ هوش مصنوعی» همان پلن پایه به‌اضافه‌ی ایجنت هوش مصنوعی و ساخت پایگاه
- * دانش هوشمندند.
+ * تبلیغ نشود.
  */
 interface FallbackPlanSpec {
   slug: string;
@@ -50,140 +48,94 @@ const LIMIT_ORDER = [
   "storage_mb",
 ] as const;
 
-const STARTUP_FEATURES = ["chat", "chat_widget", "contacts", "visitor_tracking", "knowledge_base"];
+const FREE_FEATURES = ["chat", "chat_widget", "telegram", "bale", "knowledge_base"];
 
-const PRO_FEATURES = [
-  "voice_video",
-  "telegram",
-  "whatsapp",
-  "instagram",
+const GROWTH_FEATURES = [
+  "ai_assistant",
+  "ai_operator_assist",
+  "ai_kb_builder",
+  "widget_powered_by_toggle",
+  "contacts",
+  "visitor_tracking",
   "inbox_team_chat",
   "contact_import",
   "contact_export",
   "web_analytics",
-  ...STARTUP_FEATURES,
+  ...FREE_FEATURES,
 ];
 
-const BUSINESS_FEATURES = [
+const PRO_FEATURES = [
+  "voice_video",
   "call_center",
   "call_recording",
+  "whatsapp",
+  "instagram",
+  "commerce",
   "seo",
   "brand_radar",
-  "commerce",
-  ...PRO_FEATURES,
+  "email_inbox",
+  ...GROWTH_FEATURES,
 ];
-
-/** آنچه پلن‌های «+ هوش مصنوعی» به پلن پایه‌شان اضافه می‌کنند */
-const AI_FEATURES = ["ai_assistant", "ai_kb_builder"];
-
-const STARTUP_LIMITS = {
-  max_agents: 3,
-  max_conversations: 1_000,
-  max_contacts: 1_000,
-  max_widget_domains: 1,
-  storage_mb: 1_024,
-};
-const PRO_LIMITS = {
-  max_agents: 10,
-  max_conversations: 10_000,
-  max_contacts: 10_000,
-  max_widget_domains: 1,
-  storage_mb: 5_120,
-};
-const BUSINESS_LIMITS = {
-  max_agents: -1,
-  max_conversations: -1,
-  max_contacts: -1,
-  max_widget_domains: 1,
-  storage_mb: 51_200,
-};
-
-const INCLUDES_STARTUP = { text: "همه امکانات پلن استارتاپ", features: STARTUP_FEATURES };
-const INCLUDES_PRO = { text: "همه امکانات پلن حرفه‌ای", features: PRO_FEATURES };
-const INCLUDES_BUSINESS = { text: "همه امکانات پلن تجاری", features: BUSINESS_FEATURES };
 
 const SPECS: FallbackPlanSpec[] = [
   {
-    slug: "startup",
-    name: "استارتاپ",
-    nameEn: "Startup",
-    description: "برای کسب‌وکارهای نوپا",
-    descriptionEn: "For new businesses",
-    monthly: 399_000,
-    usdMonthly: 12,
+    slug: "free",
+    name: "رایگان",
+    nameEn: "Free",
+    description: "چت آنلاین سایت، رایگان برای همیشه",
+    descriptionEn: "Live chat for your website, free forever",
+    monthly: 0,
+    usdMonthly: 0,
     popular: false,
     group: "human",
-    limits: STARTUP_LIMITS,
-    features: STARTUP_FEATURES,
-  },
-  {
-    slug: "pro",
-    name: "حرفه‌ای",
-    nameEn: "Pro",
-    description: "برای تیم‌های در حال رشد",
-    descriptionEn: "For growing teams",
-    monthly: 1_490_000,
-    usdMonthly: 29,
-    popular: true,
-    group: "human",
-    limits: PRO_LIMITS,
-    features: PRO_FEATURES,
-  },
-  {
-    slug: "business",
-    name: "تجاری",
-    nameEn: "Business",
-    description: "برای کسب‌وکارهای بزرگ",
-    descriptionEn: "For large businesses",
-    monthly: 3_990_000,
-    usdMonthly: 59,
-    popular: false,
-    group: "human",
-    limits: BUSINESS_LIMITS,
-    includes: INCLUDES_PRO,
-    features: BUSINESS_FEATURES,
+    limits: {
+      max_agents: 2,
+      max_conversations: 1_000,
+      max_contacts: 100,
+      max_widget_domains: 1,
+      storage_mb: 100,
+    },
+    features: FREE_FEATURES,
   },
   {
     slug: "startup-ai",
-    name: "استارتاپ + هوش مصنوعی",
-    nameEn: "Startup + AI",
-    description: "برای کسب‌وکارهای نوپا",
-    descriptionEn: "For new businesses",
-    monthly: 599_000,
+    name: "رشد",
+    nameEn: "Growth",
+    description: "برای تیم‌های در حال رشد",
+    descriptionEn: "For growing teams",
+    monthly: 590_000,
     usdMonthly: 19,
     popular: false,
-    group: "human_ai",
-    limits: STARTUP_LIMITS,
-    includes: INCLUDES_STARTUP,
-    features: [...AI_FEATURES, ...STARTUP_FEATURES],
+    group: "human",
+    limits: {
+      max_agents: 5,
+      max_conversations: 5_000,
+      max_contacts: 10_000,
+      max_widget_domains: 1,
+      storage_mb: 5_120,
+    },
+    includes: { text: "همه امکانات پلن رایگان", features: FREE_FEATURES },
+    features: GROWTH_FEATURES,
   },
   {
     slug: "pro-ai",
-    name: "حرفه‌ای + هوش مصنوعی",
-    nameEn: "Pro + AI",
-    description: "برای تیم‌های در حال رشد",
-    descriptionEn: "For growing teams",
-    monthly: 1_990_000,
-    usdMonthly: 39,
-    popular: true,
-    group: "human_ai",
-    limits: PRO_LIMITS,
-    includes: INCLUDES_PRO,
-    features: [...AI_FEATURES, ...PRO_FEATURES],
-  },
-  {
-    slug: "business-ai",
-    name: "تجاری + هوش مصنوعی",
-    nameEn: "Business + AI",
+    name: "حرفه‌ای",
+    nameEn: "Pro",
     description: "برای کسب‌وکارهای بزرگ",
     descriptionEn: "For large businesses",
-    monthly: 5_000_000,
-    usdMonthly: 79,
-    popular: false,
-    group: "human_ai",
-    limits: BUSINESS_LIMITS,
-    includes: INCLUDES_BUSINESS,
-    features: [...AI_FEATURES, ...BUSINESS_FEATURES],
+    monthly: 1_490_000,
+    usdMonthly: 39,
+    popular: true,
+    group: "human",
+    limits: {
+      max_agents: 15,
+      max_conversations: -1,
+      max_contacts: -1,
+      max_widget_domains: 5,
+      storage_mb: 20_480,
+    },
+    includes: { text: "همه امکانات پلن رشد", features: GROWTH_FEATURES },
+    features: PRO_FEATURES,
   },
 ];
 
@@ -215,7 +167,7 @@ export const FALLBACK_PLANS: PublicPlan[] = SPECS.map((spec) => {
     nameEn: spec.nameEn,
     description: spec.description,
     descriptionEn: spec.descriptionEn,
-    isFree: false,
+    isFree: spec.monthly === 0,
     monthly: spec.monthly,
     yearly: spec.monthly * 10,
     usdMonthly: spec.usdMonthly,
@@ -237,9 +189,11 @@ const COMPARISON_FEATURES = [
   "voice_video",
   "ai_assistant",
   "ai_kb_builder",
+  "widget_powered_by_toggle",
   "telegram",
   "whatsapp",
   "instagram",
+  "bale",
   "inbox_team_chat",
   "contact_import",
   "web_analytics",

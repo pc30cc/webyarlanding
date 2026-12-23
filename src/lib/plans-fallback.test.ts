@@ -7,7 +7,7 @@ import { FEATURE_LABELS_FA, NOT_OFFERED_FEATURE_KEYS, planSortPrice } from "./pl
 import { FALLBACK_COMPARISON, FALLBACK_COMPARISONS, FALLBACK_PLANS } from "./plans-fallback";
 
 describe("fallback plans", () => {
-  it("are the six public plans in two tabs with the app slugs and prices, and no Free", () => {
+  it("are the three public plans in one list with the app slugs and prices", () => {
     expect(
       FALLBACK_PLANS.map((p) => [
         p.slug,
@@ -20,77 +20,41 @@ describe("fallback plans", () => {
         p.usdYearly,
       ]),
     ).toEqual([
-      ["startup", "human", "استارتاپ", "Startup", 399_000, 3_990_000, 12, 120],
-      ["pro", "human", "حرفه‌ای", "Pro", 1_490_000, 14_900_000, 29, 290],
-      ["business", "human", "تجاری", "Business", 3_990_000, 39_900_000, 59, 590],
-      [
-        "startup-ai",
-        "human_ai",
-        "استارتاپ + هوش مصنوعی",
-        "Startup + AI",
-        599_000,
-        5_990_000,
-        19,
-        190,
-      ],
-      ["pro-ai", "human_ai", "حرفه‌ای + هوش مصنوعی", "Pro + AI", 1_990_000, 19_900_000, 39, 390],
-      [
-        "business-ai",
-        "human_ai",
-        "تجاری + هوش مصنوعی",
-        "Business + AI",
-        5_000_000,
-        50_000_000,
-        79,
-        790,
-      ],
+      ["free", "human", "رایگان", "Free", 0, 0, 0, 0],
+      ["startup-ai", "human", "رشد", "Growth", 590_000, 5_900_000, 19, 190],
+      ["pro-ai", "human", "حرفه‌ای", "Pro", 1_490_000, 14_900_000, 39, 390],
     ]);
-    expect(FALLBACK_PLANS.filter((p) => p.popular).map((p) => p.slug)).toEqual(["pro", "pro-ai"]);
-    expect(FALLBACK_PLANS.some((p) => p.isFree)).toBe(false);
-    // Operators: 3, 10, unlimited in both tabs; one domain everywhere
-    expect(FALLBACK_PLANS.map((p) => p.maxOperators)).toEqual([3, 10, null, 3, 10, null]);
+    expect(FALLBACK_PLANS.filter((p) => p.popular).map((p) => p.slug)).toEqual(["pro-ai"]);
+    expect(FALLBACK_PLANS.filter((p) => p.isFree).map((p) => p.slug)).toEqual(["free"]);
+    expect(FALLBACK_PLANS.map((p) => p.maxOperators)).toEqual([2, 5, 15]);
     const limit = (label: string) =>
       FALLBACK_PLANS.map((p) => p.limits.find((l) => l.label === label)?.value);
-    expect(limit("تعداد اپراتور")).toEqual(["۳", "۱۰", "نامحدود", "۳", "۱۰", "نامحدود"]);
-    expect(limit("تعداد دامنه")).toEqual(Array(6).fill("۱"));
-    // ترتیب قیمت در هر تب برای دکمه‌های «ارتقاء» / «در دسترس نیست»
-    for (const group of ["human", "human_ai"] as const) {
-      const prices = FALLBACK_PLANS.filter((p) => p.group === group).map(planSortPrice);
-      expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+    expect(limit("تعداد اپراتور")).toEqual(["۲", "۵", "۱۵"]);
+    expect(limit("گفتگوی ماهانه")).toEqual(["۱٬۰۰۰", "۵٬۰۰۰", "نامحدود"]);
+    expect(limit("تعداد دامنه")).toEqual(["۱", "۱", "۵"]);
+    // ترتیب قیمت برای دکمه‌های «ارتقاء» / «در دسترس نیست»
+    const prices = FALLBACK_PLANS.map(planSortPrice);
+    expect([...prices].sort((a, b) => a - b)).toEqual(prices);
+    for (const table of [FALLBACK_COMPARISON, FALLBACK_COMPARISONS.human]) {
+      expect(table.plans).toEqual(FALLBACK_PLANS.map((p) => p.name));
+      for (const row of table.rows) expect(row.values).toHaveLength(3);
     }
-    expect(FALLBACK_COMPARISON.plans).toEqual(FALLBACK_PLANS.map((p) => p.name));
-    for (const row of FALLBACK_COMPARISON.rows) expect(row.values).toHaveLength(6);
-    for (const group of ["human", "human_ai"] as const) {
-      const names = FALLBACK_PLANS.filter((p) => p.group === group).map((p) => p.name);
-      expect(FALLBACK_COMPARISONS[group].plans).toEqual(names);
-      for (const row of FALLBACK_COMPARISONS[group].rows) expect(row.values).toHaveLength(3);
-    }
+    expect(FALLBACK_COMPARISONS.human_ai.plans).toEqual([]);
   });
 
-  it("add the AI agent and the knowledge-base builder only to the Human + AI plans", () => {
-    const ai = [FEATURE_LABELS_FA["ai_assistant"], FEATURE_LABELS_FA["ai_kb_builder"]];
-    for (const plan of FALLBACK_PLANS) {
-      for (const label of ai) {
-        expect(plan.features.includes(label as string), `${plan.slug} ${label}`).toBe(
-          plan.group === "human_ai",
-        );
-      }
-    }
-    expect(FALLBACK_PLANS.find((p) => p.slug === "business-ai")?.features.slice(0, 3)).toEqual([
-      "همه امکانات پلن تجاری",
-      ...ai,
+  it("keep AI off Free, and WhatsApp, Instagram, calls and the store in Pro only", () => {
+    const row = (key: string) =>
+      FALLBACK_COMPARISON.rows.find((r) => r.label === FEATURE_LABELS_FA[key])?.values;
+    for (const key of ["ai_assistant", "ai_kb_builder", "widget_powered_by_toggle"])
+      expect(row(key), key).toEqual([false, true, true]);
+    for (const key of ["telegram", "bale"]) expect(row(key), key).toEqual([true, true, true]);
+    for (const key of ["whatsapp", "instagram", "voice_video", "call_center", "commerce", "seo"])
+      expect(row(key), key).toEqual([false, false, true]);
+    expect(FALLBACK_PLANS.map((p) => p.features[0])).toEqual([
+      FEATURE_LABELS_FA["chat"],
+      "همه امکانات پلن رایگان",
+      "همه امکانات پلن رشد",
     ]);
-    // The Human tab's table has no AI rows; the Human + AI tab's has them for every plan
-    const row = (group: "human" | "human_ai", label: string | undefined) =>
-      FALLBACK_COMPARISONS[group].rows.find((r) => r.label === label)?.values;
-    for (const label of ai) {
-      expect(row("human", label)).toBeUndefined();
-      expect(row("human_ai", label)).toEqual([true, true, true]);
-    }
-    // Business without AI keeps the call center, SEO and the store connectors
-    const business = FALLBACK_PLANS.find((p) => p.slug === "business")?.features ?? [];
-    for (const key of ["call_center", "seo", "commerce"])
-      expect(business).toContain(FEATURE_LABELS_FA[key]);
   });
 
   it("only advertise features the app offers", () => {
@@ -128,22 +92,8 @@ describe("fallback plans", () => {
       }
     }
     const tr = createSiteTranslator("tr", turkish);
-    expect(FALLBACK_PLANS.map((p) => tr(p.name))).toEqual([
-      "Girişim",
-      "Profesyonel",
-      "İşletme",
-      "Girişim + Yapay Zekâ",
-      "Profesyonel + Yapay Zekâ",
-      "İşletme + Yapay Zekâ",
-    ]);
+    expect(FALLBACK_PLANS.map((p) => tr(p.name))).toEqual(["Ücretsiz", "Büyüme", "Profesyonel"]);
     const en = createSiteTranslator("en", english);
-    expect(FALLBACK_COMPARISON.plans.map((name) => en(name))).toEqual([
-      "Startup",
-      "Pro",
-      "Business",
-      "Startup + AI",
-      "Pro + AI",
-      "Business + AI",
-    ]);
+    expect(FALLBACK_COMPARISON.plans.map((name) => en(name))).toEqual(["Free", "Growth", "Pro"]);
   });
 });

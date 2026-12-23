@@ -459,43 +459,21 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
   const tableHeads = (root: HTMLElement | null | undefined) =>
     [...(root?.querySelectorAll("thead th") ?? [])].slice(1).map((th) => th.textContent);
 
-  it("shows the six public plans in their two tabs with toman prices on the Persian site", () => {
+  it("shows the three public plans in one list, no tabs, with toman prices on the Persian site", () => {
     const { container, html } = renderRoute(pricing, "fa");
-    const tabs = container.querySelectorAll('[role="tablist"] [role="tab"]');
-    expect([...tabs].map((t) => t.textContent)).toEqual(["پشتیبانی انسانی", "انسان + هوش مصنوعی"]);
-    expect(cards(panel(container, "human"))).toEqual(["استارتاپ", "حرفه‌ای", "تجاری"]);
-    expect(cards(panel(container, "human_ai"))).toEqual([
-      "استارتاپ + هوش مصنوعی",
-      "حرفه‌ای + هوش مصنوعی",
-      "تجاری + هوش مصنوعی",
-    ]);
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(cards(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
     const text = container.textContent ?? "";
-    for (const price of ["۳۹۹٬۰۰۰", "۱٬۴۹۰٬۰۰۰", "۳٬۹۹۰٬۰۰۰", "۵۹۹٬۰۰۰", "۱٬۹۹۰٬۰۰۰", "۵٬۰۰۰٬۰۰۰"])
-      expect(text).toContain(price);
-    expect(text).not.toContain("سازمانی");
+    for (const price of ["۵۹۰٬۰۰۰", "۱٬۴۹۰٬۰۰۰"]) expect(text).toContain(price);
+    expect(text).not.toContain("استارتاپ");
     expect(text).not.toContain("$");
-    // No Free plan: it is only the app's fallback plan
-    expect(text).not.toContain("شروع کنید");
-    expect(popular(container)).toEqual(["حرفه‌ای", "حرفه‌ای + هوش مصنوعی"]);
-    // Each tab's comparison table has its own three plans
-    expect(tableHeads(panel(container, "human"))).toEqual(["استارتاپ", "حرفه‌ای", "تجاری"]);
-    expect(tableHeads(panel(container, "human_ai"))).toEqual([
-      "استارتاپ + هوش مصنوعی",
-      "حرفه‌ای + هوش مصنوعی",
-      "تجاری + هوش مصنوعی",
-    ]);
-    expect(panel(container, "human")?.querySelector("table")?.textContent).not.toContain(
-      "هوش مصنوعی",
-    );
-    // The Human tab's Business has unlimited operators: no bigger-team pointer
+    expect(popular(container)).toEqual(["حرفه‌ای"]);
+    expect(tableHeads(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
     expect(text).not.toContain("تیم بزرگ‌تری");
     expect(offers(html)).toEqual([
-      ["استارتاپ", "3990000", "IRR"],
+      ["رایگان", "0", "IRR"],
+      ["رشد", "5900000", "IRR"],
       ["حرفه‌ای", "14900000", "IRR"],
-      ["تجاری", "39900000", "IRR"],
-      ["استارتاپ + هوش مصنوعی", "5990000", "IRR"],
-      ["حرفه‌ای + هوش مصنوعی", "19900000", "IRR"],
-      ["تجاری + هوش مصنوعی", "50000000", "IRR"],
     ]);
   });
 
@@ -503,44 +481,24 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     const signup = structuredClone(DEFAULT_SETTINGS);
     signup.auth.signupUrl = "https://app.example.test/signup";
     const en = renderRoute(pricing, "en", { settings: signup });
-    expect(cards(en.container)).toEqual([
-      "Startup",
-      "Pro",
-      "Business",
-      "Startup + AI",
-      "Pro + AI",
-      "Business + AI",
-    ]);
+    expect(cards(en.container)).toEqual(["Free", "Growth", "Pro"]);
     const text = en.container.textContent ?? "";
-    for (const price of ["$12", "$29", "$59", "$19", "$39", "$79"]) expect(text).toContain(price);
+    for (const price of ["$19", "$39"]) expect(text).toContain(price);
     expect(text).not.toContain("Contact us");
     expect(text).not.toContain("Contact sales");
-    expect(popular(en.container)).toEqual(["Pro", "Pro + AI"]);
-    // Every priced plan, Business included, has the same button to sign-up: none goes to /contact
-    const ctas = [...en.container.querySelectorAll(".sm\\:grid-cols-3.mb-16 a")].map((a) => [
-      a.textContent?.trim(),
-      a.getAttribute("href"),
-    ]);
-    expect(ctas.map(([label]) => label)).toEqual(Array(6).fill("Start free"));
-    for (const [, href] of ctas) expect(href).toBe("https://app.example.test/signup");
+    expect(popular(en.container)).toEqual(["Pro"]);
+    // Every plan goes to sign-up: none goes to /contact
+    const ctas = [...en.container.querySelectorAll(".sm\\:grid-cols-3.mb-16 a")];
+    expect(ctas).toHaveLength(3);
+    for (const a of ctas) expect(a.getAttribute("href")).toBe("https://app.example.test/signup");
     expect(offers(en.html)).toEqual([
-      ["Startup", "12", "USD"],
-      ["Pro", "29", "USD"],
-      ["Business", "59", "USD"],
-      ["Startup + AI", "19", "USD"],
-      ["Pro + AI", "39", "USD"],
-      ["Business + AI", "79", "USD"],
+      ["Free", "0", "USD"],
+      ["Growth", "19", "USD"],
+      ["Pro", "39", "USD"],
     ]);
     const tr = renderRoute(pricing, "tr");
-    expect(cards(tr.container)).toEqual([
-      "Girişim",
-      "Profesyonel",
-      "İşletme",
-      "Girişim + Yapay Zekâ",
-      "Profesyonel + Yapay Zekâ",
-      "İşletme + Yapay Zekâ",
-    ]);
-    expect(tr.container.textContent).toContain("$59");
+    expect(cards(tr.container)).toEqual(["Ücretsiz", "Büyüme", "Profesyonel"]);
+    expect(tr.container.textContent).toContain("$39");
   });
 
   it("labels the yearly toggle as two months free, since yearly is 10x monthly", () => {
@@ -559,10 +517,10 @@ describe("pricing fallback plans when the plans API is unreachable", () => {
     settings.videoCall.enabled = false;
     settings.aiMarketing.enabled = false;
     const { container } = renderRoute(pricing, "fa", { settings });
-    // The Human + AI tab and its plans are gone: one list of the Human tab, no tabs
+    // Every plan stays; only its call and AI rows go
     expect(container.querySelector('[role="tablist"]')).toBeNull();
-    expect(cards(container)).toEqual(["استارتاپ", "حرفه‌ای", "تجاری"]);
-    expect(tableHeads(container)).toEqual(["استارتاپ", "حرفه‌ای", "تجاری"]);
+    expect(cards(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
+    expect(tableHeads(container)).toEqual(["رایگان", "رشد", "حرفه‌ای"]);
     const text =
       (container.querySelector(".sm\\:grid-cols-3.mb-16")?.textContent ?? "") +
       (container.querySelector("table")?.textContent ?? "");

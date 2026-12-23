@@ -783,5 +783,10 @@
   "در ماه، پرداخت سالانه": "/ month, billed annually",
   "مجموع سالانه {0}": "Annual total: {0}",
   "زبان": "Language",
-  "{0} (حدود {1} گفتگو)": "{0} (about {1} conversations)"
+  "{0} (حدود {1} گفتگو)": "{0} (about {1} conversations)",
+  "همه امکانات پلن رایگان": "Everything in the Free plan",
+  "همه امکانات پلن رشد": "Everything in the Growth plan",
+  "چت آنلاین سایت، رایگان برای همیشه": "Live chat for your website, free forever",
+  "چت سایت با هوش مصنوعی که شبانه‌روز جواب می‌دهد": "Live chat with an AI agent that answers around the clock",
+  "همهٔ امکانات: هوش مصنوعی کامل، تماس، پیام‌رسان‌ها، فروشگاه و سئو": "Everything in one plan: full AI, calls, messengers, store and SEO"
 }
