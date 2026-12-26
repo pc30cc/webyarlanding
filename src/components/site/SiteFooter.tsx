@@ -12,6 +12,7 @@ const FA = {
   solutions: "راه‌کارها",
   pricing: "قیمت‌گذاری",
   apiDocs: "دانلود برنامه",
+  wordpress: "افزونه وردپرس",
   company: "شرکت",
   about: "درباره ما",
   blog: "بلاگ",
@@ -30,6 +31,7 @@ const EN: typeof FA = {
   solutions: "Solutions",
   pricing: "Pricing",
   apiDocs: "Download apps",
+  wordpress: "WordPress plugin",
   company: "Company",
   about: "About",
   blog: "Blog",
@@ -114,6 +116,13 @@ export function SiteFooter({
                 className="block transition-colors hover:text-foreground"
               >
                 {translateText(t.apiDocs)}
+              </Link>
+              <Link
+                to="/download"
+                hash="wordpress"
+                className="block transition-colors hover:text-foreground"
+              >
+                {translateText(t.wordpress)}
               </Link>
             </nav>
           </div>

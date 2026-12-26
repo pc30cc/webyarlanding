@@ -33,6 +33,7 @@ import {
   WindowsScreen,
 } from "@/components/site/devices";
 import { ScrollReveal } from "@/components/site/animations";
+import { WordPressPluginSection } from "@/components/site/WordPressPlugin";
 
 export const Route = createFileRoute("/download/")({
   loader: async ({ context }) => {
@@ -256,6 +257,8 @@ function DownloadPage() {
           </p>
         )}
       </section>
+
+      <WordPressPluginSection />
 
       <section className="container-page pb-24">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

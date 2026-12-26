@@ -1220,3 +1220,21 @@ describe("pricing tabs: human support and human + AI", () => {
     expect(labels("tr")).toEqual(["İnsan desteği", "İnsan + Yapay Zekâ"]);
   });
 });
+
+describe("the WordPress plugin on the download page", () => {
+  const download = routes.find((entry) => entry[0] === "/download")!;
+  for (const locale of ["fa", "en", "tr", "ar"] as const) {
+    it(`offers the zip in ${locale}, and the footer links to it`, () => {
+      const { container } = renderRoute(download, locale);
+      const section = container.querySelector("#wordpress")!;
+      expect(section.querySelector("a[download]")?.getAttribute("href")).toBe(
+        "https://app.webyar.ai/downloads/webyar-live-chat.zip",
+      );
+      expect(section.querySelectorAll("ol > li")).toHaveLength(3);
+      // Persian-only letters: none may be left in another language, Arabic included.
+      if (locale !== "fa") expect(section.textContent).not.toMatch(/[پچژگکی]/);
+      const footer = { fa: "افزونه وردپرس", en: "WordPress plugin", tr: "WordPress eklentisi", ar: "إضافة ووردبريس" };
+      expect(container.querySelector("footer")?.textContent).toContain(footer[locale]);
+    });
+  }
+});
