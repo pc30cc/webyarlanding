@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { i18nFromMatches, siteI18n } from "@/lib/site-i18n";
 import { localizeStructuredData } from "@/lib/site-i18n";
 import { useSiteI18n, useSiteTranslation, useLocalizeHref } from "@/components/site/SiteLanguage";
-import operatorAvatar from "@/assets/operator-avatar.jpg";
+import operatorAvatar from "@/assets/support-agent.jpg";
 import { LoopVideo } from "@/components/site/LoopVideo";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
@@ -113,16 +113,18 @@ export const Route = createFileRoute("/")({
         : "وب‌یار ابزارک چتی است که روی سایت شما می‌نشیند و امکان گفتگوی زنده مستقیم با بازدیدکننده‌ها را فراهم می‌کند.",
     });
     const origin = "https://webyar.ai";
+    // فایل‌های /videos سی روز کش می‌شوند؛ ویدیوی تازه نام تازه می‌گیرد و uploadDate و duration
+    // هم با آن عوض می‌شود. /videos/video-call.mp4 و پوسترش فقط برای نشانی قدیمی در گوگل مانده‌اند.
     const videoLd = {
       "@context": "https://schema.org",
       "@type": "VideoObject",
       name: "تماس تصویری زنده با بازدیدکننده سایت در وب‌یار",
       description:
         "نمونه‌ای کوتاه از تماس تصویری مستقیم اپراتور با بازدیدکننده سایت از طریق ابزارک وب‌یار.",
-      thumbnailUrl: [`${origin}/videos/video-call-poster.jpg`],
-      contentUrl: `${origin}/videos/video-call.mp4`,
-      uploadDate: "2026-09-24T06:00:00Z",
-      duration: "PT6S",
+      thumbnailUrl: [`${origin}/videos/customer-call-poster.jpg`],
+      contentUrl: `${origin}/videos/customer-call.mp4`,
+      uploadDate: "2026-12-28T07:00:00Z",
+      duration: "PT8S",
       inLanguage: "fa-IR",
     };
     return {
@@ -461,9 +463,9 @@ function VideoCallMock({ className }: { className?: string }) {
     // متن اطراف صفحه (تیتر و توضیحات) به‌طور کامل آمده، پس از دید فناوری‌های کمکی مخفی است
     // و به زیرنویس نیاز ندارد.
     <LoopVideo
-      className={`h-full w-full object-cover ${className ?? ""}`}
-      src="/videos/video-call.mp4"
-      poster="/videos/video-call-poster.jpg"
+      className={`h-full w-full object-cover object-top ${className ?? ""}`}
+      src="/videos/customer-call.mp4"
+      poster="/videos/customer-call-poster.jpg"
       title={translateText("تماس تصویری زنده با بازدیدکننده سایت در وب‌یار")}
       width={960}
       height={540}
@@ -477,7 +479,7 @@ function OperatorAvatar({ className }: { className?: string }) {
   return (
     <div className={`overflow-hidden bg-foreground ${className ?? ""}`}>
       <LoopVideo
-        src="/videos/operator.mp4"
+        src="/videos/support-agent.mp4"
         poster={operatorAvatar}
         title={translateText("اپراتور وب‌یار در حال گوش دادن به مشتری")}
         className="h-full w-full object-cover"

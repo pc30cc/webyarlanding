@@ -7,8 +7,8 @@ import {
 // محتوای هر صفحه بر اساس صفحات واقعی اپ‌ها ساخته شده: صندوق گفتگو، چت، تماس، مخاطبین، ایمیل.
 import type { ReactNode } from "react";
 import { LoopVideo } from "@/components/site/LoopVideo";
-import callerWoman from "@/assets/caller-woman.jpg";
-import operatorMan from "@/assets/operator-man.jpg";
+import callerWoman from "@/assets/customer-phone.jpg";
+import operatorMan from "@/assets/support-agent-phone.jpg";
 import {
   Bot,
   Camera,
@@ -469,7 +469,7 @@ export function CallScreen(_props: { android?: boolean | undefined } = {}) {
       dir={dir}
     >
       <LoopVideo
-        src="/videos/caller-woman.mp4"
+        src="/videos/customer-phone.mp4"
         poster={callerWoman}
         title={translateText("نمونه تماس تصویری با مشتری در اپلیکیشن وب‌یار")}
         className="absolute inset-0 h-full w-full object-cover object-top"
@@ -485,7 +485,7 @@ export function CallScreen(_props: { android?: boolean | undefined } = {}) {
       </div>
       <div className="absolute bottom-24 right-3 h-24 w-16 overflow-hidden rounded-xl border-2 border-foreground/30 bg-secondary shadow-lg">
         <LoopVideo
-          src="/videos/operator-man.mp4"
+          src="/videos/support-agent-phone.mp4"
           poster={operatorMan}
           title={translateText("اپراتور پشتیبانی وب‌یار در تماس تصویری")}
           className="h-full w-full object-cover"
